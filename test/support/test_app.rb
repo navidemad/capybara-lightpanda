@@ -1094,6 +1094,9 @@ class TestApp
     HTML
   end
 
+  # A pointer-driven sortable list, as Dragula or jQuery UI build one: the
+  # press picks an item, moves with the button held follow the pointer, and
+  # the release drops before the item under it.
   get "/lightpanda/pointer_sortable" do
     <<~HTML
       <!DOCTYPE html>
@@ -1194,9 +1197,6 @@ class TestApp
   # tests can assert the mousedown -> mouseup -> click order, and `#widget`
   # mimics select2: the panel opens from a `mousedown` listener (select2 v3
   # binds "mousedown touchstart", never "click").
-  # A pointer-driven sortable list, as Dragula or jQuery UI build one: the
-  # press picks an item, moves with the button held follow the pointer, and
-  # the release drops before the item under it.
   get "/lightpanda/click_events_test" do
     <<~HTML
       <!DOCTYPE html>
