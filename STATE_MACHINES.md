@@ -215,6 +215,13 @@ Invariants:
 - Only a navigation this action started is awaited (comparison against the prior iteration).
 - No phase can wait on a signal that will never come, or the action pays the full timeout every time. The Turbo phase depends on §9 settling (D1, fixed).
 
+A delayed synthetic click retains a CDP reference to the release function
+after dispatching the press. The release uses the original target and pointer
+coordinates. If the target is detached or its document goes away, the release
+is discarded. The driver frees the reference on exit. It snapshots the
+navigation counters before pressing, so a navigation started during the hold
+is included in the readiness wait.
+
 ## 9. Turbo activity (`javascripts/turbo.js` + `@turbo_event`)
 
 JS side: a per-document counter `_pendingTurboOps`. It emits a `__lightpanda_turbo_busy` sentinel on 0 → 1 and `__lightpanda_turbo_idle` on 1 → 0. Ruby side: `@turbo_event` is reset on busy, and set on idle or on `executionContextsCleared`.

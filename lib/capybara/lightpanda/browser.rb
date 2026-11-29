@@ -476,6 +476,8 @@ module Capybara
       def wait_for_idle
         prior_context_iteration = @default_context_event.iteration
         prior_navigation_iteration = @navigation_event.iteration
+        # Multi-step actions can see navigation start before their final event.
+        yield if block_given?
         sniff_deadline = monotonic_time + SNIFF_WINDOW
         navigating = false
         loop do
