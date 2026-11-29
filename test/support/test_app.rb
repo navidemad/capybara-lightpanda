@@ -1120,7 +1120,27 @@ class TestApp
       </html>
     HTML
   end
-
+  # A seek bar 400px wide at the page's top-left: the click position
+  # decides the value, as in media players and range-style widgets.
+  get "/lightpanda/click_position" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <head><style>body { margin: 0 } #bar { width: 400px; height: 20px }</style></head>
+        <body>
+          <div id="bar"></div>
+          <p id="seek"></p>
+          <script>
+            document.getElementById('bar').addEventListener('click', function(e) {
+              var r = this.getBoundingClientRect();
+              document.getElementById('seek').textContent =
+                Math.round((e.clientX - r.left) / r.width * 100) + '%';
+            });
+          </script>
+        </body>
+      </html>
+    HTML
+  end
   get "/lightpanda/click_events_test" do
     <<~HTML
       <!DOCTYPE html>
