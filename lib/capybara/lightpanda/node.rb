@@ -518,11 +518,29 @@ module Capybara
       # Anything else raises before the field changes, as Cuprite does.
       def write_text(str, clear)
         case clear
-        when nil, :backspace then call(SET_VALUE_JS, truncate_to_maxlength(str))
-        when :none then call(SET_VALUE_JS, truncate_to_maxlength(value.to_s + str))
+        when nil, :backspace then write_value(truncate_to_maxlength(str))
+        when :none then write_value(truncate_to_maxlength(value.to_s + str))
         when Array then send_keys(*clear, str)
         else raise ArgumentError, CLEAR_ERROR
         end
+      end
+
+      # A value written by script never counts as a user edit, so it can't be
+      # tooShort or tooLong: `minlength` and `maxlength` only judge a value the
+      # user typed, in Chrome as in Lightpanda. Filling "abc" into a
+      # minlength=4 field left it valid, and a form's "too short" message never
+      # showed. For a field with either attribute, write all but the last
+      # character, then type that one as a real key so the browser marks the
+      # value as edited. A user edit also leaves a `change` pending until the
+      # field loses focus, so COMMIT_EDIT_JS blurs and refocuses it: the
+      # browser fires that one trusted `change` now, as SET_VALUE_JS does for
+      # other fields, and not a second one when the next field takes focus.
+      def write_value(str)
+        return call(SET_VALUE_JS, str) if str.empty? || !(self["minlength"] || self["maxlength"])
+        return if call(SET_PREFIX_JS, str[0...-1]) == false
+
+        send_keys(str[-1])
+        call(COMMIT_EDIT_JS)
       end
 
       def warn_unsupported_set_options(options)
@@ -1152,6 +1170,24 @@ module Capybara
             return Array.from(this.selectedOptions).map(function(o) { return o.value });
           }
           return this.value;
+        }
+      JS
+
+      # The value before the last typed character, written without events:
+      # the typed key fires them. false for a read-only field (left alone).
+      SET_PREFIX_JS = <<~JS
+        function(value) {
+          if (this.readOnly || this.hasAttribute('readonly')) return false;
+          this.value = value;
+          return true;
+        }
+      JS
+
+      COMMIT_EDIT_JS = <<~JS
+        function() {
+          if (this.ownerDocument.activeElement !== this) return;
+          this.blur();
+          this.focus();
         }
       JS
 

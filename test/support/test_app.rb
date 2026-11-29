@@ -1098,6 +1098,28 @@ class TestApp
   # tests can assert the mousedown -> mouseup -> click order, and `#widget`
   # mimics select2: the panel opens from a `mousedown` listener (select2 v3
   # binds "mousedown touchstart", never "click").
+  # Length-limited fields with a live counter and an event log: what a
+  # signup form's "too short" message and character counter read.
+  get "/lightpanda/length_validity" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <body>
+          <form><input id="code" minlength="4" maxlength="6"><input id="free"></form>
+          <p id="log"></p>
+          <script>
+            var log = document.getElementById('log');
+            ['code', 'free'].forEach(function(id) {
+              var el = document.getElementById(id);
+              ['keydown', 'input', 'keyup', 'change'].forEach(function(t) {
+                el.addEventListener(t, function() { log.textContent += id + ':' + t + ' '; });
+              });
+            });
+          </script>
+        </body>
+      </html>
+    HTML
+  end
   # A seek bar 400px wide at the page's top-left: the click position
   # decides the value, as in media players and range-style widgets.
   get "/lightpanda/click_position" do

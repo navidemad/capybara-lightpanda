@@ -76,18 +76,12 @@ RSpec.configure do |config|
       # synthetic width/height, and CSS initial values for
       # color/opacity/background-color, so `node #style`, `#matches_style?` and
       # the counting `#has_css?` spec all pass and their patterns were dropped.
-      # These two still fail because they need genuine cascade resolution for
-      # arbitrary properties, which Lightpanda does not do (it returns "").
+      # Not a browser gap: the computed values are right (display "block",
+      # line-height "25px"), but these specs match the error message's Hash
+      # literally in the pre-3.4 `{"display"=>"inline"}` form, and Ruby 3.4+
+      # prints `{"display" => "inline"}` (verified 2026-11-29 on Ruby 4.0).
       /#assert_matches_style should raise error if the elements style/,
       /#has_css\? :style option should support Hash/,
-      # `valid: true` after `fill_in` with a value shorter than `minlength`.
-      # Spec-correct, not a gap: tooShort/tooLong apply only to a value "last
-      # changed by a user edit (as opposed to a change made by a script)"
-      # (HTML §4.10.5.3.1). Node#set writes `.value` from JS, and since
-      # upstream #3379 (build 9083) Lightpanda tracks that distinction
-      # (`_user_edited`), exactly like Chrome; drivers that type real keystrokes pass
-      # only because of that.
-      /#has_field with valid should be false if field is invalid/,
       # Node #obscured? sub-tests requiring viewport / frame-offset detection.
       # "should see overlapped elements as obscured" was dropped 2026-11-18:
       # AUDIT_SKIPS found it passing on 1.0.4 (the floor) and nightly 12226.
