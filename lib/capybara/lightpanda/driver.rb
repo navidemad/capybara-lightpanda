@@ -407,6 +407,8 @@ module Capybara
       # Whether `text` keeps the tab innerText puts between table cells.
       # Selenium's text has a space there, so the stock driver does too; the
       # Cuprite registration overrides this (see Node#visible_text).
+      def webdriver_text? = true
+
       def keep_cell_tabs?
         false
       end

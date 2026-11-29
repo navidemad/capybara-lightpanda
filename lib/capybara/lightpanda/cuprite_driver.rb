@@ -38,6 +38,8 @@ module Capybara
       end
 
       # Cuprite returns innerText's tab between table cells ("Total due\t$0.00").
+      def webdriver_text? = false
+
       def keep_cell_tabs?
         true
       end
