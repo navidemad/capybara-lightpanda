@@ -34,7 +34,8 @@
 # in the 1.0.1 floor. The 2026-11-08 refresh (run 42494980619, 0.17.1 on the
 # 11745 nightly) retired campfire-lexxy-prompt-menu (the mention test passes),
 # and customer-switch-refill and js-component-not-rendering, which no baseline
-# entry matched any more.
+# entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
+# goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
 selenium-textarea-text:
   confidence: confirmed
@@ -64,30 +65,6 @@ selenium-only-api:
   patterns:
     - "undefined method [`']switch_to"
     - 'post-hoc switch_to\.alert'
-
-select2-v3-flow:
-  confidence: confirmed
-  summary: >-
-    The taxons picker is a select2 v3 MULTI select that already holds a
-    choice. CLICK_JS's wrapper descent (wishlist C13) takes the first visible
-    child at every level: ul.select2-choices -> li.select2-search-choice (the
-    existing choice) -> its div. select2's multi initContainer deliberately
-    ignores clicks inside .select2-search-choice, so the drop never opens and
-    no /api/taxons search is sent. Chrome's centred click lands on the empty
-    ul or the search input. Traced locally on 11912 (2026-11-08).
-    PR #233 shipped the descent fix and its preselected-choice regression.
-    The real-app run passed the select2 step. The spec then failed on
-    `find(".edit_product", obscured: false)`: Lightpanda's approximate layout
-    gives the form height 5 at top 1300 (block height excludes children), so
-    isObscured sees its centre off-viewport. That second part is upstream
-    geometry.
-  reference: "wishlist C13"
-  next_step: >-
-    Recheck the form's obscured assertion when upstream sizes blocks from
-    their children. Use a rendering browser for the geometry check.
-  patterns:
-    - 'select2-input|select2-focused|select2-drop'
-    - 'products/edit/taxons_spec\.rb # [^\n]*\nUnable to find visible css "\.edit_product"'
 
 decidim-account-js:
   confidence: confirmed
@@ -142,14 +119,6 @@ campfire-lexxy-composer-state:
     programmatic insert path calls.
   patterns:
     - 'test_an_unsent_message_is_kept_as_a_draft'
-
-goodjob-runtime-timezone:
-  confidence: confirmed
-  summary: >-
-    The browser acknowledges Emulation.setTimezoneOverride but keeps the process zone.
-    Ten GoodJob Performance examples pass on the local build of upstream browser PR 4701.
-  patterns:
-    - 'Lightpanda did not apply timezone'
 
 goodjob-chart-drag:
   confidence: confirmed
