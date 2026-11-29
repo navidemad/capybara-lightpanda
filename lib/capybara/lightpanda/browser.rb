@@ -454,6 +454,24 @@ module Capybara
         end
       end
 
+      # Page initialization can schedule a short timer that starts a fetch, so an
+      # idle network at load does not prove an input handler is ready. Give that
+      # work a bounded chance before the first input in each new main document.
+      def prepare_user_input
+        navigation = @navigation_event.iteration
+        return if @last_input_navigation == navigation
+
+        @last_input_navigation = navigation
+        budget = [0.25, @options.timeout].min
+        @client.command("LP.waitUntil", { until: "settled", timeout: (budget * 1000).to_i },
+                        session_id: @session_id, timeout: budget)
+      rescue TimeoutError
+        # A long-running load task must not hold up the user's action.
+        nil
+      rescue BrowserError => e
+        raise unless e.message == "Timeout"
+      end
+
       # Wait for the page to settle after an action that may have kicked off
       # a Turbo fetch OR a full-page navigation. Used by Node#click and
       # Node#implicit_submit so callers can immediately read updated state
@@ -819,6 +837,7 @@ module Capybara
       # the first go_to turns on; a page that was never visited has no
       # navigation to click into.
       def subscribe_to_navigation
+        @last_input_navigation = 0
         @navigation_event = Utils::Event.new
         @navigation_event.set
         @navigation_request_id = nil

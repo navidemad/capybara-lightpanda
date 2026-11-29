@@ -1632,7 +1632,9 @@ class TestApp
     <<~HTML
       <button onclick="this.textContent = window.preloaded || 'duplicate preload'">Open</button>
       <script>
-        fetch('/lightpanda/visit_wait/avatar').then(r => r.text()).then(value => window.preloaded = value)
+        addEventListener('load', () => setTimeout(() => {
+          fetch('/lightpanda/visit_wait/avatar').then(r => r.text()).then(value => window.preloaded = value)
+        }, 20))
       </script>
     HTML
   end

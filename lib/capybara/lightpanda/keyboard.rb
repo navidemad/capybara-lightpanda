@@ -137,6 +137,7 @@ module Capybara
       # `nil` types nothing. Without it an Integer was dropped silently and
       # only the Tab went out.
       def type(*keys)
+        @browser.prepare_user_input
         active_mods = []
         holding_modifiers(active_mods) do
           keys.each do |key|

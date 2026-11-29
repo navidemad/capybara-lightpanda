@@ -16,6 +16,10 @@ class FakeSendKeysBrowser
     @calls << name
   end
 
+  def prepare_user_input
+    @calls << :prepare_input
+  end
+
   def with_default_context_wait
     yield
   end
@@ -72,7 +76,7 @@ describe "Capybara::Lightpanda::Node#send_keys" do
   it "settles the page after delivering the keys, like #click does" do
     node.send_keys(:enter)
 
-    assert_equal [:focus, [:type, [:enter]], :wait_for_idle], browser.calls
+    assert_equal [:prepare_input, :focus, [:type, [:enter]], :wait_for_idle], browser.calls
   end
 
   # The settle must come last. Waiting before the keys are delivered would

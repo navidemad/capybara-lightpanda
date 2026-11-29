@@ -174,6 +174,7 @@ module Capybara
       # (upstream tracks no pointer state); test/features/hover_test.rb pins
       # both halves.
       def hover
+        driver.browser.prepare_user_input
         call(HOVER_JS)
       end
 
@@ -197,6 +198,7 @@ module Capybara
       # generic Event for everything else (so callers can fire custom events
       # like `node.trigger('lp:custom')`).
       def trigger(event)
+        driver.browser.prepare_user_input
         name = event.to_s
         if name == "click"
           driver.browser.wait_for_idle { call(TRIGGER_JS, name) }
@@ -216,6 +218,7 @@ module Capybara
       # the value is written from JS here, so it changes nothing. Anything else
       # warns, as rack_test and Cuprite do, instead of being dropped silently.
       def set(value, **options)
+        driver.browser.prepare_user_input
         warn_unsupported_set_options(options)
         if value.is_a?(Array) && !multiple?
           raise ArgumentError, "Value cannot be an Array when 'multiple' attribute is not present. Not a #{value.class}"
@@ -256,6 +259,7 @@ module Capybara
       # (build ≥6699) and are guaranteed by the MINIMUM_NIGHTLY_BUILD floor;
       # without them the drop JS raises "DataTransfer is not defined".
       def drop(*args)
+        driver.browser.prepare_user_input
         paths, strings = partition_drop_args(args)
         input = paths.empty? ? nil : attach_drop_input(paths)
         call(DROP_JS, input, strings.to_json)
@@ -282,6 +286,7 @@ module Capybara
       # `steps:`/`scroll:` (legacy mouse-path knobs of other CDP drivers) are
       # accepted and ignored so suites migrating from them don't ArgumentError.
       def drag_to(other, html5: nil, delay: 0.05, drop_modifiers: [], **)
+        driver.browser.prepare_user_input
         keys = Array(drop_modifiers).map { |m| DRAG_MODIFIER_ALIASES.fetch(m.to_sym, m.to_sym).to_s }
         html5 = !call(LEGACY_DRAG_CHECK_JS) if html5.nil?
         return pointer_drag_to(other, delay, keys) unless html5
@@ -291,10 +296,12 @@ module Capybara
       end
 
       def select_option
+        driver.browser.prepare_user_input
         call(SELECT_OPTION_JS)
       end
 
       def unselect_option
+        driver.browser.prepare_user_input
         return unless call(UNSELECT_OPTION_JS) == "not_multiple"
 
         raise Capybara::UnselectNotAllowed, "Cannot unselect option from single select box."
@@ -313,6 +320,7 @@ module Capybara
       # main frame to *start* navigating, then waits for the new document —
       # so a slow server round-trip is awaited, as after a click.
       def send_keys(*)
+        driver.browser.prepare_user_input
         driver.browser.focus_unreachable_frames if @frame_scoped
         call(SEND_KEYS_FOCUS_JS)
         driver.browser.keyboard.type(*)
@@ -460,6 +468,7 @@ module Capybara
       # release. A mousedown handler can rearrange the DOM during the delay.
       def dispatch_click(mouse, options)
         browser = driver.browser
+        browser.prepare_user_input
         offset = click_offset(options)
         delay = options[:delay].to_f
         browser.wait_for_idle do

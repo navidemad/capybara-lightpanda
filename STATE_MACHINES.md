@@ -174,8 +174,7 @@ Invariants:
 ```mermaid
 stateDiagram-v2
   [*] --> Triggered: enable_page_events, subscribe main-frame frameStoppedLoading, send
-  Triggered --> Settling: main-frame frameStoppedLoading within min(2s, timeout)
-  Settling --> Loaded: network idle, 250 ms elapsed, or navigation deadline
+  Triggered --> Loaded: main-frame frameStoppedLoading within min(2s, timeout)
   Triggered --> Polling: no load event
   Polling --> Loaded: readyState complete, or interactive after DOMContentLoaded, at a new URL
   Polling --> Loaded: client closed (crash)
@@ -196,6 +195,8 @@ Invariants:
 - At most one reconnect per `go_to` (the `retried:` flag).
 - `reconnect` restarts the process only when it is really gone. That needs `Process#alive?` to treat a zombie as dead (D2, fixed).
 - A transport already dead **before** `go_to` raises `DeadBrowserError` from the send. This path is not recovered here: `Driver#browser` respawns on the next call.
+
+The first user input in each main-frame navigation waits for the browser's load-caused work with `LP.waitUntil(settled)`. A short timer can start a fetch after the load event. The main-frame navigation iteration makes this wait apply once per document, including after refresh or a link navigation. Each new target starts at iteration zero. Reads do not consume the wait. Either the browser settles or the 250 ms budget (capped by the driver timeout) expires, then the input proceeds.
 
 ## 8. `wait_for_idle` (after click, send_keys, submit, back, forward)
 
