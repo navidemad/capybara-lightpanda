@@ -24,15 +24,6 @@ describe "Capybara::Lightpanda::Node#drag_to" do
     assert_equal "dropped: from-source", session.find(:css, "#log").text
   end
 
-  it "raises NotImplementedError for a non-draggable source (legacy mouse path)" do
-    err = assert_raises(NotImplementedError) do
-      session.find(:css, "#not_draggable").drag_to(session.find(:css, "#dropzone"))
-    end
-
-    assert_match(/Cuprite .*coordinate-based dragging/, err.message)
-    assert_match(/html5: true/, err.message)
-  end
-
   it "ignores legacy-path kwargs instead of raising ArgumentError" do
     session.find(:css, "#drag_source")
            .drag_to(session.find(:css, "#dropzone"), steps: 5, scroll: false)

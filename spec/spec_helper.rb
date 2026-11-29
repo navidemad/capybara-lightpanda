@@ -95,13 +95,12 @@ RSpec.configure do |config|
       # `<input list=...>` datalist — Lightpanda renders the input but the
       # browser-side datalist UI/option-fill logic isn't implemented.
       /#select input with datalist should select an option/,
-      # Legacy (non-HTML5) `#drag_to` — real coordinate mouse dragging via
-      # Input.dispatchMouseEvent, which Lightpanda has no layout to feed.
-      # `Node#drag_to` raises NotImplementedError on that path. The HTML5
-      # examples ("node #drag_to HTML5 ...") run — DragEvent simulation is
-      # geometry-free. Matching "#drag_to should" excludes exactly the
-      # legacy block.
-      /node #drag_to should/,
+      # Legacy (non-HTML5) `#drag_to` drives trusted Input.dispatchMouseEvent
+      # moves, but Lightpanda's handler drops the CDP `modifiers` param (its
+      # mouse events have the field; dispatchMouseEvent doesn't fill it), so
+      # the drop never reports held keys. Verified 2026-11-29 on 1.0.6.
+      /node #drag_to should simulate (a single|multiple) held down modifier keys?/,
+      /node #drag_to should support key aliases/,
       # One HTML5 drag example that outruns what Lightpanda can drive (11/13
       # HTML5 examples run: this one and the dragover-clientX/Y spec in
       # `non_browser_behavior_patterns` below are skipped; audited 2026-08-25

@@ -1094,10 +1094,35 @@ class TestApp
     HTML
   end
 
-  # Click event sequence. `#seq` records every pointer event on the button so
-  # tests can assert the mousedown -> mouseup -> click order, and `#widget`
-  # mimics select2: the panel opens from a `mousedown` listener (select2 v3
-  # binds "mousedown touchstart", never "click").
+  # A pointer-driven sortable list, as Dragula or jQuery UI build one: the
+  # press picks an item, moves with the button held follow the pointer, and
+  # the release drops before the item under it.
+  get "/lightpanda/pointer_sortable" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <head><style>body { margin: 0 } li { height: 40px }</style></head>
+        <body>
+          <ul id="list"><li id="a">A</li><li id="b">B</li><li id="c">C</li></ul>
+          <script>
+            var held = null;
+            document.addEventListener('mousedown', function(e) {
+              if (e.isTrusted && e.target.tagName === 'LI') held = e.target;
+            });
+            document.addEventListener('mousemove', function(e) {
+              if (held && !(e.buttons & 1)) held = null;
+            });
+            document.addEventListener('mouseup', function(e) {
+              var over = document.elementFromPoint(e.clientX, e.clientY);
+              if (held && over && over.tagName === 'LI' && over !== held) over.parentNode.insertBefore(held, over);
+              held = null;
+            });
+          </script>
+        </body>
+      </html>
+    HTML
+  end
+
   # Length-limited fields with a live counter and an event log: what a
   # signup form's "too short" message and character counter read.
   get "/lightpanda/length_validity" do
@@ -1120,6 +1145,7 @@ class TestApp
       </html>
     HTML
   end
+
   # A seek bar 400px wide at the page's top-left: the click position
   # decides the value, as in media players and range-style widgets.
   get "/lightpanda/click_position" do
@@ -1167,6 +1193,10 @@ class TestApp
     HTML
   end
 
+  # Click event sequence. `#seq` records every pointer event on the button so
+  # tests can assert the mousedown -> mouseup -> click order, and `#widget`
+  # mimics select2: the panel opens from a `mousedown` listener (select2 v3
+  # binds "mousedown touchstart", never "click").
   get "/lightpanda/click_events_test" do
     <<~HTML
       <!DOCTYPE html>
@@ -1340,6 +1370,7 @@ class TestApp
       </html>
     HTML
   end
+
   # -- Keyboard activation (upstream #3264, build >= 8842) --
   # Every control here is driven through CDP Input.dispatchKeyEvent, which
   # builds a *trusted* KeyboardEvent — the precondition for the browser's
