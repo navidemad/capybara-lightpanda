@@ -219,6 +219,13 @@ Invariants:
 - Grace is entered at most once per call, and only when the page's `navigate` listener (`javascripts/navigation.js`, top frame, cross-document only) counted a request. Lightpanda started a requested navigation 60-125 ms after the click in ~1 of 3 runs of `click_navigation_wait_test.rb` (1.0.6, 2026-11-29); without Grace the click returned on the page being left. The count is read and reset in one evaluate; a cancelled or intercepted request costs the 1 s bound, never the timeout.
 - No phase can wait on a signal that will never come, or the action pays the full timeout every time. The Turbo phase depends on §9 settling (D1, fixed).
 
+A delayed synthetic click retains a CDP reference to the release function
+after dispatching the press. The release uses the original target and pointer
+coordinates. If the target is detached or its document goes away, the release
+is discarded. The driver frees the reference on exit. It snapshots the
+navigation counters before pressing, so a navigation started during the hold
+is included in the readiness wait.
+
 ## 9. Turbo activity (`javascripts/turbo.js` + `@turbo_event`)
 
 JS side: a per-document counter `_pendingTurboOps`. It emits a `__lightpanda_turbo_busy` sentinel on 0 → 1 and `__lightpanda_turbo_idle` on 1 → 0. Ruby side: `@turbo_event` is reset on busy, and set on idle or on `executionContextsCleared`.

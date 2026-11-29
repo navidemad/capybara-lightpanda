@@ -480,7 +480,7 @@ module Capybara
       private_constant :SNIFF_WINDOW, :NAVIGATION_REQUEST_GRACE
 
       def wait_for_idle
-        navigating = sniff_navigation_start
+        navigating = sniff_navigation_start { yield if block_given? }
 
         # Only a navigation this action started is awaited: one left pending
         # by an earlier load must not make every later click pay the timeout.
@@ -516,6 +516,8 @@ module Capybara
       def sniff_navigation_start
         prior_context_iteration = @default_context_event.iteration
         prior_navigation_iteration = @navigation_event.iteration
+        # Multi-step actions can see navigation start before their final event.
+        yield
         deadline = monotonic_time + SNIFF_WINDOW
         asked = false
         loop do

@@ -198,8 +198,11 @@ module Capybara
       # like `node.trigger('lp:custom')`).
       def trigger(event)
         name = event.to_s
-        call(TRIGGER_JS, name)
-        driver.browser.wait_for_idle if name == "click"
+        if name == "click"
+          driver.browser.wait_for_idle { call(TRIGGER_JS, name) }
+        else
+          call(TRIGGER_JS, name)
+        end
       end
 
       # An Array for a field without `multiple` is a mistake in the spec:
@@ -456,21 +459,33 @@ module Capybara
         }
       end
 
-      # delay: holds the button down that many seconds between press and
-      # release, as Selenium and Cuprite do: a long-press menu or a
-      # press-and-hold confirm button measures it. CLICK_JS then runs in two
-      # phases ("down", then "up"); each finds the same target.
+      # Keep the target and coordinates from the press across a delayed
+      # release. A mousedown handler can rearrange the DOM during the delay.
       def dispatch_click(mouse, options)
+        browser = driver.browser
         offset = click_offset(options)
         delay = options[:delay].to_f
-        if delay.positive?
-          call(CLICK_JS, mouse, offset, "down")
-          sleep(delay)
-          call(CLICK_JS, mouse, offset, "up")
-        else
-          call(CLICK_JS, mouse, offset, nil)
+        browser.wait_for_idle do
+          if delay.positive?
+            run_delayed_click(browser, mouse, offset, delay)
+          else
+            call(CLICK_JS, mouse, offset, false)
+          end
         end
-        driver.browser.wait_for_idle
+      end
+
+      def run_delayed_click(browser, mouse, offset, delay)
+        release_id = call(CLICK_JS, mouse, offset, true, return_by_value: false).fetch("objectId")
+        sleep(delay)
+        release_click(browser, release_id)
+      ensure
+        browser.release_object(release_id) if release_id
+      end
+
+      def release_click(browser, object_id)
+        browser.call_function_on(object_id, "function() { this(); }")
+      rescue NoExecutionContextError
+        # The press navigated away. The old document has nothing to release.
       end
 
       # Capybara passes x:/y: together (it raises on one alone). They are
@@ -571,11 +586,17 @@ module Capybara
       # browser fires that one trusted `change` now, as SET_VALUE_JS does for
       # other fields, and not a second one when the next field takes focus.
       def write_value(str)
-        return call(SET_VALUE_JS, str) if str.empty? || !(self["minlength"] || self["maxlength"])
-        return if call(SET_PREFIX_JS, str[0...-1]) == false
+        return call(SET_VALUE_JS, str) if str.empty?
 
-        send_keys(str[-1])
+        last_char = call(SET_PREFIX_JS, str)
+        return call(SET_VALUE_JS, str) if last_char.nil?
+        return if last_char == false
+
+        driver.browser.focus_unreachable_frames if @frame_scoped
+        call(SEND_KEYS_FOCUS_JS, true)
+        driver.browser.keyboard.type_character(last_char)
         call(COMMIT_EDIT_JS)
+        driver.browser.wait_for_idle
       end
 
       def warn_unsupported_set_options(options)
@@ -751,7 +772,7 @@ module Capybara
       # 6167 as duplicate `turbo:submit-start` events; the first request
       # gets aborted by the second and Turbo never renders the response.
       CLICK_JS = <<~JS
-        function(mouseOptions, offset, phase) {
+        function(mouseOptions, offset, delayed) {
           var EventCtor = (typeof MouseEvent !== 'undefined') ? MouseEvent : Event;
           // Pointer position, from the clicked element's own rect (in its own
           // document's viewport, so a frame's element gets frame coordinates).
@@ -824,78 +845,81 @@ module Capybara
           // browser but never the click, so the click below is dispatched
           // unconditionally.
           var held = { ...mouseOptions, buttons: mouseOptions.button === 2 ? 2 : 1 };
-          if (phase !== 'up') {
-            var pressed = hit.dispatchEvent(new EventCtor('mousedown', held));
-            // mousedown's default action moves focus. Ours is untrusted, so the
-            // browser won't do it (and since upstream #3702 its click handling
-            // doesn't either): focus what the press landed on, or blur the
-            // current field when it landed on nothing focusable — Chrome's
-            // behavior, and what `click` then `page.send_keys` relies on.
-            if (pressed && window._lightpanda) {
-              var doc = hit.ownerDocument;
-              var focusTarget = _lightpanda.pointerFocusTarget(hit);
-              if (focusTarget) {
-                if (doc.activeElement !== focusTarget) focusTarget.focus();
-              } else if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.blur) {
-                doc.activeElement.blur();
-              }
+          var pressed = hit.dispatchEvent(new EventCtor('mousedown', held));
+          // mousedown's default action moves focus. Ours is untrusted, so the
+          // browser won't do it (and since upstream #3702 its click handling
+          // doesn't either): focus what the press landed on, or blur the
+          // current field when it landed on nothing focusable — Chrome's
+          // behavior, and what `click` then `page.send_keys` relies on.
+          if (pressed && window._lightpanda) {
+            var doc = hit.ownerDocument;
+            var focusTarget = _lightpanda.pointerFocusTarget(hit);
+            if (focusTarget) {
+              if (doc.activeElement !== focusTarget) focusTarget.focus();
+            } else if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.blur) {
+              doc.activeElement.blur();
             }
-            // Chrome opens the context menu on press, before the release.
-            if (mouseOptions.button === 2) hit.dispatchEvent(new EventCtor('contextmenu', { ...held, detail: 0 }));
           }
-          if (phase === 'down') return;
-          if (mouseOptions.button === 2) {
+          // Chrome opens the context menu on press, before the release.
+          if (mouseOptions.button === 2) hit.dispatchEvent(new EventCtor('contextmenu', { ...held, detail: 0 }));
+          if (delayed) return release;
+          release();
+
+          function release() {
+            if (!hit.isConnected || !hit.ownerDocument.defaultView) return;
+            if (mouseOptions.button === 2) {
+              hit.dispatchEvent(new EventCtor('mouseup', mouseOptions));
+              return;
+            }
             hit.dispatchEvent(new EventCtor('mouseup', mouseOptions));
-            return;
-          }
-          hit.dispatchEvent(new EventCtor('mouseup', mouseOptions));
-          var clickEvt = new EventCtor('click', mouseOptions);
-          // A link to a scheme the browser can't fetch (mailto:, tel:, sms:…)
-          // goes to an external app in Chrome and the page stays. The link's
-          // own activation is a no-op for it since upstream #3940 (10536, in
-          // the floor); don't navigate to it ourselves either.
-          var link = hit.closest ? hit.closest('a[href]') : null;
-          var scheme = link && /^\\s*([a-z][a-z0-9+.-]*):/i.exec(link.getAttribute('href'));
-          var external = !!scheme && !/^(https?|about|blob|data|file|javascript)$/i.test(scheme[1]);
-          var notCancelled = hit.dispatchEvent(clickEvt);
-          if (mouseOptions.detail === 2) hit.dispatchEvent(new EventCtor('dblclick', mouseOptions));
-          if (external || !notCancelled || clickEvt.defaultPrevented) return;
-          // Native activation has already started the download (upstream
-          // #4124, 11097, in the floor). Navigating again cancels it and
-          // replaces the document. Keep the complete synthetic event sequence
-          // and its cancellation, but stop here.
-          if (link && link.hasAttribute('download')) return;
-          var tag = hit.tagName;
-          // A `javascript:` link never navigates: the click's own activation
-          // behavior has already run its code. Assigning it to location.href
-          // makes Lightpanda request `http://javascript:…`, and since upstream
-          // #3843 (build 10261) that failed navigation leaves the page with no
-          // execution context — `href="javascript:void(0)"` toggles (select2,
-          // Bootstrap) killed the page (lightpanda-io/browser#3898).
-          if (tag === 'A' && /^\\s*javascript:/i.test(hit.getAttribute('href') || '')) return;
-          if (tag === 'A' && hit.href && hit.target !== '_blank') {
-            // Navigate the link's own window, never the bare `window`:
-            // Lightpanda runs callFunctionOn in the top document's context
-            // even for a node inside an iframe, so `window` would be the top
-            // window and a link clicked in a frame replaced the whole page.
-            var own = hit.ownerDocument.defaultView || window;
-            var target = (hit.target || '').toLowerCase();
-            var win = (target === '_top' && own.top) || (target === '_parent' && own.parent) || own;
-            // Same-document fragment-only navigation: just update hash (or do
-            // nothing if identical). Mirrors Chrome — assigning location.href
-            // to a same-document URL on Lightpanda triggers a real navigation
-            // tick that cancels pending setTimeout callbacks and clears form
-            // values, which breaks any test driving DOM updates from a click
-            // handler on `<a href="#...">`.
-            var dest = new URL(hit.href, hit.ownerDocument.baseURI);
-            var here = new URL(win.location.href);
-            if (dest.origin === here.origin && dest.pathname === here.pathname &&
-                dest.search === here.search) {
-              if (dest.hash !== here.hash) {
-                win.location.hash = dest.hash;
+            var clickEvt = new EventCtor('click', mouseOptions);
+            // A link to a scheme the browser can't fetch (mailto:, tel:, sms:…)
+            // goes to an external app in Chrome and the page stays. The link's
+            // own activation is a no-op for it since upstream #3940 (10536, in
+            // the floor); don't navigate to it ourselves either.
+            var link = hit.closest ? hit.closest('a[href]') : null;
+            var scheme = link && /^\\s*([a-z][a-z0-9+.-]*):/i.exec(link.getAttribute('href'));
+            var external = !!scheme && !/^(https?|about|blob|data|file|javascript)$/i.test(scheme[1]);
+            var notCancelled = hit.dispatchEvent(clickEvt);
+            if (mouseOptions.detail === 2) hit.dispatchEvent(new EventCtor('dblclick', mouseOptions));
+            if (external || !notCancelled || clickEvt.defaultPrevented) return;
+            // Native activation has already started the download (upstream
+            // #4124, 11097, in the floor). Navigating again cancels it and
+            // replaces the document. Keep the complete synthetic event sequence
+            // and its cancellation, but stop here.
+            if (link && link.hasAttribute('download')) return;
+            var tag = hit.tagName;
+            // A `javascript:` link never navigates: the click's own activation
+            // behavior has already run its code. Assigning it to location.href
+            // makes Lightpanda request `http://javascript:…`, and since upstream
+            // #3843 (build 10261) that failed navigation leaves the page with no
+            // execution context — `href="javascript:void(0)"` toggles (select2,
+            // Bootstrap) killed the page (lightpanda-io/browser#3898).
+            if (tag === 'A' && /^\\s*javascript:/i.test(hit.getAttribute('href') || '')) return;
+            if (tag === 'A' && hit.href && hit.target !== '_blank') {
+              // Navigate the link's own window, never the bare `window`:
+              // Lightpanda runs callFunctionOn in the top document's context
+              // even for a node inside an iframe, so `window` would be the top
+              // window and a link clicked in a frame replaced the whole page.
+              var own = hit.ownerDocument.defaultView || window;
+              var target = (hit.target || '').toLowerCase();
+              var win = (target === '_top' && own.top) || (target === '_parent' && own.parent) || own;
+              // Same-document fragment-only navigation: just update hash (or do
+              // nothing if identical). Mirrors Chrome — assigning location.href
+              // to a same-document URL on Lightpanda triggers a real navigation
+              // tick that cancels pending setTimeout callbacks and clears form
+              // values, which breaks any test driving DOM updates from a click
+              // handler on `<a href="#...">`.
+              var dest = new URL(hit.href, hit.ownerDocument.baseURI);
+              var here = new URL(win.location.href);
+              if (dest.origin === here.origin && dest.pathname === here.pathname &&
+                  dest.search === here.search) {
+                if (dest.hash !== here.hash) {
+                  win.location.hash = dest.hash;
+                }
+              } else {
+                win.location.href = hit.href;
               }
-            } else {
-              win.location.href = hit.href;
             }
           }
         }
@@ -1226,21 +1250,35 @@ module Capybara
         }
       JS
 
-      # The value before the last typed character, written without events:
-      # the typed key fires them. false for a read-only field (left alone).
+      # The typed key supplies the final character and marks the field as user
+      # edited. Sanitize on a detached copy first: e.g. single-line inputs strip
+      # line breaks, and the keyboard would interpret one as Enter.
       SET_PREFIX_JS = <<~JS
         function(value) {
           if (this.readOnly || this.hasAttribute('readonly')) return false;
-          this.value = value;
-          return true;
+          if (this.tagName !== 'TEXTAREA' && !/^(text|search|url|tel|email|password)$/.test(this.type)) return null;
+          if (!this.hasAttribute('minlength') && !this.hasAttribute('maxlength')) return null;
+
+          var copy = this.cloneNode(false);
+          copy.value = value;
+          var chars = Array.from(copy.value);
+          var last = chars.pop();
+          var prefix = chars.join('');
+          copy.value = prefix;
+          // Prefix assignment can itself sanitize (e.g. trim an email).
+          if (!last || copy.value !== prefix) return null;
+
+          this.value = prefix;
+          return last;
         }
       JS
 
       COMMIT_EDIT_JS = <<~JS
         function() {
-          if (this.ownerDocument.activeElement !== this) return;
+          var doc = this.ownerDocument;
+          if (doc.activeElement !== this) return;
           this.blur();
-          this.focus();
+          if (this.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) this.focus();
         }
       JS
 
@@ -1319,7 +1357,7 @@ module Capybara
       # it. A node inside an editing host that can't take focus itself (the
       # <p> of a rich-text editor) focuses its host, as in Chrome.
       SEND_KEYS_FOCUS_JS = <<~JS
-        function() {
+        function(moveCaretToEnd) {
           var doc = this.ownerDocument;
           var frameFocused = true;
           // A cross-origin frame's frameElement is null in Chrome; Lightpanda
@@ -1335,7 +1373,7 @@ module Capybara
           var selection = doc.defaultView && doc.defaultView.getSelection();
           var caretInside = this !== doc.body ||
             !!(selection && selection.rangeCount && this.contains(selection.anchorNode));
-          if (doc.activeElement === this && frameFocused && caretInside) return;
+          if (!moveCaretToEnd && doc.activeElement === this && frameFocused && caretInside) return;
           this.focus();
           if (doc.activeElement !== this) {
             var host = this.isContentEditable ? this.parentElement : null;
