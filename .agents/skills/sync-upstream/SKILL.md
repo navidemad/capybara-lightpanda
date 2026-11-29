@@ -1,9 +1,6 @@
 ---
 name: sync-upstream
 description: Audit upstream repos that affect the capybara-lightpanda gem — the Lightpanda browser (lightpanda-io/browser), and the peer Ruby CDP gems Ferrum (rubycdp/ferrum) and Cuprite (rubycdp/cuprite). Use this skill whenever the user mentions syncing upstream, checking Lightpanda changes, auditing whether workarounds are still needed, preparing a gem release, verifying CDP methods exist upstream, investigating a specific CDP behavior (Page.loadEventFired, Network.clearBrowserCookies, XPathResult, modal handling), or asks what's new in Ferrum or Cuprite, what patterns we should adopt from them, whether a Ferrum error class or retry helper is worth mirroring, or whether Cuprite's driver does X better, or what is sitting unmerged in a peer gem's open PR queue. Also use when the user reports a BrowserError or CDP failure and wants to know if it's a Lightpanda limitation, when they want a pre-release peer-gem comparison, or when a shared Rails helper hits a Selenium-named method (browser.logs, execute_async_script, execute_cdp, switch_to) and the compat surface in selenium_compat.rb may have drifted. Do NOT use for implementing code changes, fixing the XPath polyfill JS, setting up CI, or refactoring driver methods — those are code tasks, not upstream investigations.
-user_invocable: true
-model: opus
-effort: xhigh
 ---
 
 # Sync Upstream
@@ -43,19 +40,19 @@ Tell the user which targets you've picked and why before starting recon. They ca
 ```bash
 git fetch -q origin
 git rev-list --count HEAD..origin/main   # non-zero: what you loaded is stale
-git worktree add -q -b chore/sync-upstream-<date> .claude/worktrees/sync-upstream-<date> origin/main
+git worktree add -q -b chore/sync-upstream-<date> ../capybara-lightpanda-sync-upstream-<date> origin/main
 ```
 
-If the count is non-zero, re-read `SKILL.md`, the reference you need and both rules files from the worktree (or `git show origin/main:<path>`) before trusting them, and tell the user their checkout is behind; updating it is their call. All rules edits and the PR happen in that worktree. The state file stays in the primary checkout (`.claude/skills/sync-upstream/state/last-sync.md`, gitignored), so read and write it by its absolute path there.
+If the count is non-zero, re-read `SKILL.md`, the reference you need and both rules files from the worktree (or `git show origin/main:<path>`) before trusting them, and tell the user their checkout is behind; updating it is their call. All rules edits and the PR happen in that worktree. The state file stays in the primary checkout (`.agents/skills/sync-upstream/state/last-sync.md`, gitignored), so read and write it by its absolute path there.
 
 Read both rules files unconditionally — the answers to "what changed?" depend on knowing what we already know:
 
-- `.claude/rules/lightpanda-io.md` — current understanding of the browser
-- `.claude/rules/ruby-cdp-peers.md` — the single source of peer state: last reviewed release and `main` SHA, open PRs already audited, adopted/outstanding/diverged patterns for Ferrum and Cuprite. `references/{ferrum,cuprite}.md` hold recon recipes only, no state.
+- `.agents/rules/lightpanda-io.md` — current understanding of the browser
+- `.agents/rules/ruby-cdp-peers.md` — the single source of peer state: last reviewed release and `main` SHA, open PRs already audited, adopted/outstanding/diverged patterns for Ferrum and Cuprite. `references/{ferrum,cuprite}.md` hold recon recipes only, no state.
 
 Also read the **previous run's state** if it exists:
 
-- `.claude/skills/sync-upstream/state/last-sync.md` — open recommendations and watch items carried forward from the prior run.
+- `.agents/skills/sync-upstream/state/last-sync.md` — open recommendations and watch items carried forward from the prior run.
 
 The state file is how the skill remembers what was outstanding last time. Treat each entry as a question for this run:
 
@@ -103,7 +100,7 @@ Open PRs feed the last three buckets, never the first two, because nothing has l
 
 ## Step 4: Prune-and-densify pass
 
-Both rules files are loaded into Claude's context on every conversation in this project (`.claude/rules/*.md` without a `paths` glob is auto-loaded). They cost ~10K tokens, every turn — stale or verbose entries pay that cost forever. This pass runs BEFORE Step 5 (apply new findings) so the prune is a separate, auditable diff from the new-content edits.
+Both upstream references are read frequently. Keep them concise. This pass runs BEFORE Step 5 (apply new findings) so the prune is a separate, auditable diff from the new-content edits.
 
 For each entry in `lightpanda-io.md` and `ruby-cdp-peers.md`, ask three questions:
 
@@ -136,8 +133,8 @@ Skip the prune pass entirely on a **targeted investigation** (Step 0's last buck
 
 ## Step 5: Update the right rules file
 
-- Lightpanda findings → `.claude/rules/lightpanda-io.md` (per `references/lightpanda.md` hygiene rules)
-- Ferrum / Cuprite findings → `.claude/rules/ruby-cdp-peers.md` (per `references/{ferrum,cuprite}.md` hygiene rules)
+- Lightpanda findings → `.agents/rules/lightpanda-io.md` (per `references/lightpanda.md` hygiene rules)
+- Ferrum / Cuprite findings → `.agents/rules/ruby-cdp-peers.md` (per `references/{ferrum,cuprite}.md` hygiene rules)
 
 Both rules files are **current-state references, not changelogs**. Edit affected sections inline; don't append a "Recently Merged Fixes" section. Closed issues / adopted patterns get deleted or moved, not archived.
 
@@ -166,7 +163,7 @@ Targets run: [Lightpanda / Ferrum / Cuprite / subset]
 (Omit only on targeted investigations.)
 - lightpanda-io.md: deleted N entries (issue #X closed, PR #Y embedded ref removed); compressed M entries from prose to one-liner.
 - ruby-cdp-peers.md: moved K entries from Outstanding to Adopted; compressed J entries.
-- Total token delta: roughly −N tokens from CLAUDE.md context.
+- Total token delta: roughly −N tokens from AGENTS.md context.
 
 ### Lightpanda
 **Broken**
@@ -233,7 +230,7 @@ When the user does ask, follow `references/lightpanda.md` "Validate a published 
 
 ## Step 8: Persist state for the next run
 
-After the report, **overwrite** `.claude/skills/sync-upstream/state/last-sync.md` with the report's open items so the next run can pick up where this one left off. Use this exact format:
+After the report, **overwrite** `.agents/skills/sync-upstream/state/last-sync.md` with the report's open items so the next run can pick up where this one left off. Use this exact format:
 
 ```markdown
 # Sync Upstream — Last-Run State

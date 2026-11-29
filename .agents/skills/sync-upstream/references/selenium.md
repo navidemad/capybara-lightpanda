@@ -8,7 +8,7 @@ answers to Selenium-named methods that shared Rails helpers call through
 `page.driver.browser.<x>`, and a NoMethodError there kills every example in a file
 before one real assertion runs.
 
-Rules destination: `.claude/rules/ruby-cdp-peers.md` — but **only** when the shape
+Rules destination: `.agents/rules/ruby-cdp-peers.md` — but **only** when the shape
 we emulate has actually drifted. This target usually produces no edit at all.
 
 ## This is a conformance check, not an adoption check

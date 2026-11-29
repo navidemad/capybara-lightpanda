@@ -149,7 +149,7 @@ When you file feedback, three signals matter most:
 
 ## What's coming
 
-The upstream gaps that still affect this gem are tracked in [`.claude/rules/lightpanda-io.md`](./.claude/rules/lightpanda-io.md), and every real-app failure CI knows about is explained in [`causes.yml`](./.github/real-apps/causes.yml). The ones you're most likely to meet:
+The upstream gaps that still affect this gem are tracked in [`.agents/rules/lightpanda-io.md`](./.agents/rules/lightpanda-io.md), and every real-app failure CI knows about is explained in [`causes.yml`](./.github/real-apps/causes.yml). The ones you're most likely to meet:
 
 - **[#4263](https://github.com/lightpanda-io/browser/issues/4263)** — fixed full-screen overlays keep synthetic bounds, so `obscured?` can be wrong around modals.
 - **[#4298](https://github.com/lightpanda-io/browser/issues/4298)** — `innerText` line breaks follow the tag, not the computed `display`, so multi-line text assertions can differ from Chrome.

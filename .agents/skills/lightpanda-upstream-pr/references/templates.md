@@ -124,7 +124,7 @@ Plus a third gotcha that's not specific to Lightpanda but bites silently: a stal
 Copy these into `repro/<id>-<slug>/` (gitignored — see Step 6a). The repro must stay self-contained: copy `cdp.js` from probe-lib alongside, don't `require` paths outside the directory.
 
 ```bash
-cp .claude/skills/lightpanda-upstream-pr/references/probe-lib/cdp.js \
+cp .agents/skills/lightpanda-upstream-pr/references/probe-lib/cdp.js \
    /Users/navid/code/upstream/browser/repro/<id>-<slug>/cdp.js
 ```
 
