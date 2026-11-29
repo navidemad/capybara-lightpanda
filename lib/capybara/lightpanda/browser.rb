@@ -471,19 +471,35 @@ module Capybara
       # (it is awaited after): Turbo goes busy then idle within a few ms on a
       # link it hands back to the browser, before the navigation start lands.
       SNIFF_WINDOW = 0.05
-      private_constant :SNIFF_WINDOW
+      # How long to keep sniffing once the page says the action requested a
+      # cross-document navigation. Lightpanda usually starts it within 10 ms
+      # but was measured starting it 60-125 ms after the click (1.0.6); a
+      # request the page then cancels or intercepts never starts, so this
+      # bounds what that costs.
+      NAVIGATION_REQUEST_GRACE = 1.0
+      private_constant :SNIFF_WINDOW, :NAVIGATION_REQUEST_GRACE
 
       def wait_for_idle
         prior_context_iteration = @default_context_event.iteration
         prior_navigation_iteration = @navigation_event.iteration
         sniff_deadline = monotonic_time + SNIFF_WINDOW
         navigating = false
+        extended = false
         loop do
           navigating = @navigation_event.iteration > prior_navigation_iteration
           break if navigating
           break if @default_context_event.iteration > prior_context_iteration
-          break if monotonic_time > sniff_deadline
 
+          if monotonic_time > sniff_deadline
+            break if extended
+
+            # Asked once. The answer can come from the new document when the
+            # navigation starts during the read (count 0), so loop once more
+            # either way: the start is checked again before leaving.
+            extended = true
+            sniff_deadline = monotonic_time + (navigation_requested? ? NAVIGATION_REQUEST_GRACE : 0)
+            next
+          end
           sleep 0.001
         end
 
@@ -496,6 +512,19 @@ module Capybara
         @default_context_event.wait(@options.timeout)
         @turbo_event.wait(@options.timeout)
         check_unhandled_modal!
+      end
+
+      # Whether the top page requested a cross-document navigation since the
+      # last check (javascripts/navigation.js). Resets the count. False when
+      # the page can't answer: a context swap already ends the sniff.
+      TAKE_NAVIGATION_REQUESTS_JS =
+        "window._lightpanda && _lightpanda.navigation ? _lightpanda.navigation.takeRequests() : 0"
+      private_constant :TAKE_NAVIGATION_REQUESTS_JS
+
+      def navigation_requested?
+        evaluate(TAKE_NAVIGATION_REQUESTS_JS).to_i.positive?
+      rescue Error
+        false
       end
 
       def keyboard
