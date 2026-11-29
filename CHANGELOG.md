@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.22.0] - 2026-11-29
+
+### Added
+
+- **`bundle exec capybara-lightpanda report` runs your system tests on Lightpanda and writes the beta report.** It prints how many of the examples that opened a page passed, the failures grouped by error class, and a link to a GitHub issue that is already filled in. Nothing is sent for you, and the link has no test names, paths or page content. Pass your own command after `--`.
+- **`drag_to` works with drag libraries that aren't HTML5**, such as Dragula, jQuery UI, jsTree and SortableJS's fallback. Before, it raised `NotImplementedError`. `drag_by` and modifier keys on these drags are still unsupported.
+- **`click(x:, y:)` offsets are honored**, and click events now report the pointer position, so handlers that read `clientX` / `clientY` see real values.
+- **`click(delay:)` holds the button down** for that long, so long-press handlers run.
+
+### Changed
+
+- **The first action after a page loads waits for the page to finish starting up**, up to 250 ms. A click or `fill_in` sent right after `visit` no longer races scripts that the page queues on load.
+- **`text` on a `<textarea>`, or an element that contains one, matches Selenium**: it includes the text the page was rendered with, while `value` still returns what was typed. The Cuprite-compatible driver is unchanged.
+
+### Fixed
+
+- **A click that starts a navigation late no longer returns too early.** The next step could run against the old page about one click in three under load.
+- **`fill_in` on a field with `minlength` or `maxlength`** types the last character, so the browser validates the length as it does for a user, and keeps the text and key events it sends.
+- **`click(delay:)` keeps its target and still follows a link.**
+- **A pointer drag presses the mouse once**, not twice.
+
 ## [0.21.0] - 2026-11-28
 
 > **The gem now downloads Lightpanda 1.0.6** (was 1.0.5). It lands in a new file in `~/.cache/lightpanda/`, so the next run after `bundle update` fetches it. To stay on 1.0.5, set `LIGHTPANDA_VERSION=1.0.5`.
