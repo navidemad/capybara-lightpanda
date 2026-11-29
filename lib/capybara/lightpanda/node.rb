@@ -266,7 +266,7 @@ module Capybara
       # init keys (`ctrlKey`, `metaKey`, ...).
       DRAG_MODIFIER_ALIASES = { control: :ctrl, command: :meta, cmd: :meta }.freeze
 
-      # Capybara's `Element#drag_to` — HTML5 half only. HTML5_DRAG_JS replays
+      # Capybara's `Element#drag_to`. HTML5_DRAG_JS replays
       # Capybara's own Selenium HTML5_DRAG_DROP_SCRIPT: dragstart on the
       # draggable ancestor, then dragenter -> 2x dragover -> drop (accepted)
       # or dragleave (refused) -> dragend, setTimeout-paced, sharing one
@@ -275,12 +275,9 @@ module Capybara
       # completion via the appended callback), so the drag has fully played out
       # before this method returns.
       #
-      # The legacy path is coordinate-based mouse dragging, which Lightpanda
-      # cannot express (no layout to produce coordinates from) — it raises
-      # instead of silently no-oping. `html5: nil` auto-detects like Selenium
-      # does, via LEGACY_DRAG_CHECK_JS: we dispatch a synthetic mousedown where
-      # Selenium presses a real button, then apply the same
-      # prevented-or-no-draggable-ancestor test.
+      # The legacy path uses coordinate-based CDP mouse events. Auto-detection
+      # only probes when an HTML5-draggable ancestor exists, since a plain
+      # source already needs the legacy path.
       #
       # `steps:`/`scroll:` (legacy mouse-path knobs of other CDP drivers) are
       # accepted and ignored so suites migrating from them don't ArgumentError.
@@ -433,7 +430,7 @@ module Capybara
       def pointer_drag_to(other, delay, keys)
         from = viewport_center
         to = other.viewport_center
-        modifiers = keys.sum { |k| CDP_MODIFIER_BITS.fetch(k, 0) }
+        modifiers = keys.uniq.sum { |k| CDP_MODIFIER_BITS.fetch(k, 0) }
         pointer(:mouseMoved, from)
         pointer(:mousePressed, from, button: "left", buttons: 1, clickCount: 1)
         1.upto(POINTER_DRAG_STEPS) do |step|
@@ -988,12 +985,6 @@ module Capybara
         }
       JS
 
-      # Selenium's MOUSEDOWN_TRACKER + LEGACY_DRAG_CHECK folded into one round
-      # trip. Selenium presses a real mouse button before checking; we dispatch
-      # a synthetic mousedown so drag libraries that preventDefault on it
-      # (mouse-based / fallback DnD) still steer the check toward the legacy
-      # path. Returns true when the drag would need the legacy (coordinate)
-      # path: mousedown prevented / never observed, or no draggable ancestor.
       VIEWPORT_CENTER_JS = <<~JS
         function() {
           var r = this.getBoundingClientRect();
@@ -1008,22 +999,27 @@ module Capybara
         }
       JS
 
+      # Probe only a potential HTML5 drag: a canceling or propagation-stopping
+      # mousedown handler can indicate that a draggable item uses a pointer
+      # library instead. Release the probe so its listeners can stop tracking.
       LEGACY_DRAG_CHECK_JS = <<~JS
         function() {
-          var doc = this.ownerDocument || document;
-          var prevented = null;
-          doc.addEventListener('mousedown', function(ev) { prevented = ev.defaultPrevented; }, { once: true });
-          this.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-          // Release the probe: a pointer-drag library (jQuery UI) starts
-          // tracking on this mousedown and would follow the next mousemove
-          // from 0,0, moving the element away before the real press lands.
-          this.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
-          if (prevented === true || prevented === null) return true;
           var el = this;
-          do {
-            if (el.draggable) return false;
-          } while ((el = el.parentElement));
-          return true;
+          while (el && !el.draggable) el = el.parentElement;
+          if (!el) return true;
+
+          var doc = this.ownerDocument;
+          var event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+          var reachedDocument = false;
+          var observe = function(ev) { if (ev === event) reachedDocument = true; };
+          doc.addEventListener('mousedown', observe);
+          try {
+            var uncanceled = this.dispatchEvent(event);
+          } finally {
+            doc.removeEventListener('mousedown', observe);
+            this.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+          }
+          return !reachedDocument || !uncanceled;
         }
       JS
 
