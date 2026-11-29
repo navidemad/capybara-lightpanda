@@ -204,7 +204,10 @@ Invariants:
 |---|---|---|
 | Sniff (≤ `SNIFF_WINDOW` = 50 ms) | navigation iteration grew | Navigating |
 | Sniff | context iteration grew | Settle |
-| Sniff | window elapsed | Settle |
+| Sniff | window elapsed, page requested a cross-document navigation (`_lightpanda.navigation.takeRequests() > 0`) | Grace |
+| Sniff | window elapsed, no request | Settle |
+| Grace (≤ `NAVIGATION_REQUEST_GRACE` = 1 s) | navigation iteration grew | Navigating |
+| Grace | context iteration grew, or grace elapsed | Settle |
 | Navigating | `@navigation_event` set (≤ timeout) | DocumentReady |
 | DocumentReady | `@document_ready_event` set (≤ 2 s), else readyState polling | Settle |
 | Settle | `@default_context_event` set, then `@turbo_event` set (each ≤ timeout) | ModalCheck |
@@ -213,6 +216,7 @@ Invariants:
 Invariants:
 
 - Only a navigation this action started is awaited (comparison against the prior iteration).
+- Grace is entered at most once per call, and only when the page's `navigate` listener (`javascripts/navigation.js`, top frame, cross-document only) counted a request. Lightpanda started a requested navigation 60-125 ms after the click in ~1 of 3 runs of `click_navigation_wait_test.rb` (1.0.6, 2026-11-29); without Grace the click returned on the page being left. The count is read and reset in one evaluate; a request the page cancels (`preventDefault`) or intercepts (`intercept`) is taken back out of the count during the same dispatch, so it doesn't enter Grace; one that still never starts costs the 1 s bound, never the timeout.
 - No phase can wait on a signal that will never come, or the action pays the full timeout every time. The Turbo phase depends on §9 settling (D1, fixed).
 
 A delayed synthetic click retains a CDP reference to the release function

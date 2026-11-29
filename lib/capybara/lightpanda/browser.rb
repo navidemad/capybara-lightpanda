@@ -471,23 +471,16 @@ module Capybara
       # (it is awaited after): Turbo goes busy then idle within a few ms on a
       # link it hands back to the browser, before the navigation start lands.
       SNIFF_WINDOW = 0.05
-      private_constant :SNIFF_WINDOW
+      # How long to keep sniffing once the page says the action requested a
+      # cross-document navigation. Lightpanda usually starts it within 10 ms
+      # but was measured starting it 60-125 ms after the click (1.0.6); a
+      # request the page then cancels or intercepts never starts, so this
+      # bounds what that costs.
+      NAVIGATION_REQUEST_GRACE = 1.0
+      private_constant :SNIFF_WINDOW, :NAVIGATION_REQUEST_GRACE
 
       def wait_for_idle
-        prior_context_iteration = @default_context_event.iteration
-        prior_navigation_iteration = @navigation_event.iteration
-        # Multi-step actions can see navigation start before their final event.
-        yield if block_given?
-        sniff_deadline = monotonic_time + SNIFF_WINDOW
-        navigating = false
-        loop do
-          navigating = @navigation_event.iteration > prior_navigation_iteration
-          break if navigating
-          break if @default_context_event.iteration > prior_context_iteration
-          break if monotonic_time > sniff_deadline
-
-          sleep 0.001
-        end
+        navigating = sniff_navigation_start { yield if block_given? }
 
         # Only a navigation this action started is awaited: one left pending
         # by an earlier load must not make every later click pay the timeout.
@@ -499,6 +492,49 @@ module Capybara
         @turbo_event.wait(@options.timeout)
         check_unhandled_modal!
       end
+
+      # Whether the top page requested a cross-document navigation since the
+      # last check (javascripts/navigation.js). Resets the count. False when
+      # the page can't answer: a context swap already ends the sniff.
+      TAKE_NAVIGATION_REQUESTS_JS =
+        "window._lightpanda && _lightpanda.navigation ? _lightpanda.navigation.takeRequests() : 0"
+      private_constant :TAKE_NAVIGATION_REQUESTS_JS
+
+      def navigation_requested?
+        evaluate(TAKE_NAVIGATION_REQUESTS_JS).to_i.positive?
+      rescue Error
+        false
+      end
+
+      # Whether the action started a main-frame navigation: true as soon as
+      # its start arrives, false when the context swaps first or the sniff
+      # window ends without one. Past the window, the page is asked once
+      # whether the action requested a navigation; if it did, the window is
+      # extended by NAVIGATION_REQUEST_GRACE. The answer can come from the new
+      # document when the navigation starts during the read (count 0), so the
+      # loop checks the start once more either way before leaving.
+      def sniff_navigation_start
+        prior_context_iteration = @default_context_event.iteration
+        prior_navigation_iteration = @navigation_event.iteration
+        # Multi-step actions can see navigation start before their final event.
+        yield
+        deadline = monotonic_time + SNIFF_WINDOW
+        asked = false
+        loop do
+          return true if @navigation_event.iteration > prior_navigation_iteration
+          return false if @default_context_event.iteration > prior_context_iteration
+
+          if monotonic_time > deadline
+            return false if asked
+
+            asked = true
+            deadline = monotonic_time + (navigation_requested? ? NAVIGATION_REQUEST_GRACE : 0)
+            next
+          end
+          sleep 0.001
+        end
+      end
+      private :navigation_requested?, :sniff_navigation_start
 
       def keyboard
         @keyboard ||= Keyboard.new(self)

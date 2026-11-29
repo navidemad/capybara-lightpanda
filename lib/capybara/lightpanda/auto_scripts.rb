@@ -19,7 +19,8 @@ module Capybara
       # (attach) that reads their names. banner is a leading comment block.
       # turbo.js registers its listeners at top level and exposes nothing
       # through attach.js, so it only needs to run inside the IIFE.
-      PARTS = %w[banner.js turbo.js predicates.js attach.js].freeze
+      # navigation.js likewise registers its `navigate` listener at top level.
+      PARTS = %w[banner.js turbo.js navigation.js predicates.js attach.js].freeze
 
       # The guard short-circuits a repeat run before turbo.js can register its
       # listeners a second time (double-registration would double-count

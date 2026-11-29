@@ -119,4 +119,31 @@ describe "Node#click waits for the navigation it starts" do
     failure = session.driver.browser.network.traffic.reverse.find { |entry| entry[:url].to_s.end_with?("/unreachable") }
     assert_equal "CouldntConnect", failure&.dig(:error)
   end
+
+  # The page's `navigate` request is what extends the sniff to a 1 s grace
+  # (javascripts/navigation.js). A request the page cancels or intercepts
+  # never starts a navigation; while it stayed counted, each such click took
+  # 1 054 ms against 52 ms, on every link of a Navigation API router.
+  def click_slow_link_with(navigate_handler)
+    session.execute_script("navigation.addEventListener('navigate', function(e) { #{navigate_handler} });")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    session.find(:css, "#slow-link").click
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  end
+
+  it "does not wait for a navigation the page cancels" do
+    elapsed = click_slow_link_with("e.preventDefault();")
+
+    assert_operator elapsed, :<, 0.5, "cancelled-navigation click took #{(elapsed * 1000).round} ms"
+    session.assert_current_path("/lightpanda/nav_wait", wait: 0)
+  end
+
+  # NavigateEvent.intercept keeps the navigation in the document from
+  # upstream #4243 (12199); below it the link navigates and is awaited.
+  it "does not wait for a navigation the page intercepts" do
+    intercept = "if (e.canIntercept) e.intercept({ handler: function() { return Promise.resolve(); } });"
+    elapsed = click_slow_link_with(intercept)
+
+    assert_operator elapsed, :<, 0.5, "intercepted-navigation click took #{(elapsed * 1000).round} ms"
+  end
 end
