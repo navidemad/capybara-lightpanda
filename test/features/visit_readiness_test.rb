@@ -17,6 +17,14 @@ describe "Browser#go_to readiness fallback" do
 
   after { session.reset_session! }
 
+  it "lets a short initial fetch populate the page before the first interaction" do
+    session.visit("/lightpanda/visit_wait/initial_fetch")
+    button = session.find(:css, "button")
+    button.click
+
+    assert_equal "ready", button.text
+  end
+
   it "waits for a module script that arrives after the load-event wait" do
     session.visit("/lightpanda/visit_wait/late_module")
 

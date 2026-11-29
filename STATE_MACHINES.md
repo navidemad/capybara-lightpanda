@@ -174,7 +174,8 @@ Invariants:
 ```mermaid
 stateDiagram-v2
   [*] --> Triggered: enable_page_events, subscribe main-frame frameStoppedLoading, send
-  Triggered --> Loaded: main-frame frameStoppedLoading within min(2s, timeout)
+  Triggered --> Settling: main-frame frameStoppedLoading within min(2s, timeout)
+  Settling --> Loaded: network idle, 250 ms elapsed, or navigation deadline
   Triggered --> Polling: no load event
   Polling --> Loaded: readyState complete, or interactive after DOMContentLoaded, at a new URL
   Polling --> Loaded: client closed (crash)

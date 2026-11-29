@@ -208,7 +208,13 @@ module Capybara
           with_main_frame_load do |loaded|
             yield
 
-            unless loaded.wait([2, @options.timeout].min)
+            if loaded.wait([2, @options.timeout].min)
+              # Page load can precede a fetch started by an initialization script.
+              # Give its response a bounded chance to reach the page before an
+              # interaction reads the initial state. An idle page returns at once.
+              budget = [Utils::Wait.remaining(deadline), 0.25].min
+              network.wait_for_idle(timeout: budget, duration: 0.01) unless network.idle?
+            else
               remaining = deadline - monotonic_time
               poll_ready_state(remaining, loaded_event: loaded, starting_url: starting_url) if remaining.positive?
             end
