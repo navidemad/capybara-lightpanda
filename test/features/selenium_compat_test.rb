@@ -136,12 +136,34 @@ describe "Capybara::Lightpanda selenium compatibility" do
   end
 
   describe "Browser#switch_to" do
-    # Can't be honored (responses are pre-armed, see Modals), so the value here
-    # is failing with the migration instead of NoMethodError.
-    it "raises a driver error naming the pre-arm replacement" do
-      error = assert_raises(Capybara::NotSupportedByDriverError) { browser.switch_to }
+    it "acknowledges each observed alert once after JavaScript resumes" do
+      session.visit("/lightpanda/form_test")
+      session.execute_script("alert('saved'); window.resumed = true")
+      assert session.evaluate_script("window.resumed")
+      alert = browser.switch_to.alert
+      assert_equal "saved", alert.text
+      browser.switch_to.alert.accept
+      assert_raises(Capybara::ModalNotFound) { alert.accept }
+      assert_raises(Capybara::ModalNotFound) { browser.switch_to.alert }
+    end
 
-      assert_match(/accept_alert|accept_modal/, error.message)
+    it "keeps repeated notifications distinct and pre-armed alerts out of the queue" do
+      session.visit("/lightpanda/form_test")
+      session.accept_alert { session.execute_script("alert('wrapped')") }
+      assert_raises(Capybara::ModalNotFound) { browser.switch_to.alert }
+      session.execute_script("alert('same'); alert('same')")
+      first = browser.switch_to.alert
+      assert_equal "same", session.accept_alert("same", wait: 0)
+      assert_raises(Capybara::ModalNotFound) { first.accept }
+      assert_equal "same", browser.switch_to.alert.text
+      browser.switch_to.alert.accept
+      assert_raises(Capybara::ModalNotFound) { browser.switch_to.alert }
+    end
+
+    it "requires a pre-armed response for confirms" do
+      session.visit("/lightpanda/form_test")
+      refute session.evaluate_script("confirm('continue?')")
+      assert_raises(Capybara::NotSupportedByDriverError) { browser.switch_to.alert }
     end
   end
 
