@@ -164,6 +164,7 @@
       </a>
     </section>
 
+    <main id="main">
     <section
       class="beta wrap wrap--wide"
       id="join-beta"
@@ -181,38 +182,6 @@
           line and one command. To go back, unset one env var.
         </p>
       </header>
-
-      <div class="fit" aria-labelledby="fit-title">
-        <h3 class="fit__title" id="fit-title">
-          <span class="beta__step" aria-hidden="true">?</span>
-          Is your suite a fit
-        </h3>
-        <div class="fit__cols">
-          <div class="fit__col fit__col--yes">
-            <p class="fit__label">Good fit</p>
-            <ul class="fit__list">
-              <li>Rails with <strong>Turbo</strong> and <strong>Stimulus</strong></li>
-              <li>Forms, sign-in, uploads, downloads, JS dialogs</li>
-              <li>Iframes, such as a payment form from another site</li>
-              <li>CI runners short on memory</li>
-            </ul>
-          </div>
-          <div class="fit__col fit__col--no">
-            <p class="fit__label">Keep these on Chrome</p>
-            <ul class="fit__list">
-              <li>Screenshots and visual checks</li>
-              <li>Pixel positions and real scrolling</li>
-              <li>A second tab or window</li>
-              <li>Menus that only CSS <code>:hover</code> opens</li>
-            </ul>
-          </div>
-        </div>
-        <p class="fit__foot">
-          Lightpanda has no rendering engine, so the right column will not
-          pass here. Most suites keep a few specs on Chrome and move the rest.
-          <a href="{{ "docs/#limits" | relURL }}">Full list of limits →</a>
-        </p>
-      </div>
 
       <div class="beta__grid">
         <article class="beta__try" aria-labelledby="beta-try-title">
@@ -237,19 +206,14 @@
               <span class="beta__step-no" aria-hidden="true">2</span>
               <div class="beta__step-body">
                 <p class="beta__step-line">
-                  Gate it on an env var so your existing driver stays the
-                  default.
+                  Pick the driver from an env var, so your current one stays
+                  the default. Keep the name of your driver where it says
+                  <code>:selenium_chrome_headless</code>.
                 </p>
-{{ transform.Highlight `# spec/support/capybara.rb · or test/support/...
-if ENV["BROWSER"] == "lightpanda"
-  require "capybara-lightpanda"
-  Capybara.javascript_driver = :lightpanda
-end
-
-# Rails system tests choose their driver with driven_by. Put this line in
-# ApplicationSystemTestCase (Minitest) or in a before(:each, type: :system)
-# block (RSpec):
-driven_by ENV["BROWSER"] == "lightpanda" ? :lightpanda : :selenium_chrome_headless` "ruby" "" }}
+{{ transform.Highlight `# Minitest: in test/application_system_test_case.rb
+# RSpec:    in your before(:each, type: :system) block
+lightpanda = ENV["BROWSER"] == "lightpanda"
+driven_by lightpanda ? :lightpanda : :selenium_chrome_headless` "ruby" "" }}
               </div>
             </li>
             <li class="beta__step-row">
@@ -285,17 +249,32 @@ Send this result (a pre-filled GitHub issue):
           <header class="beta__ask-head">
             <span class="beta__step" aria-hidden="true">ii</span>
             <h3 class="beta__ask-title" id="beta-ask-title">
-              Then send the result
+              Or ask your AI agent
             </h3>
           </header>
+          <p class="beta__ask-lede">
+            Paste this into Claude Code, Codex or Cursor, inside your app. The
+            agent does the three steps, sorts the failures and drafts the
+            report. You read it before anything is posted.
+          </p>
+          <div class="prompt">
+            <pre class="prompt__text"><code>Try the capybara-lightpanda gem on this Rails app and tell me what passes.
+
+Follow the steps at {{ .Site.Params.github_url }}#test-it-with-your-ai-agent
+
+Work on a new branch, keep my current driver as the default, and do not post anything on GitHub until I say yes.</code></pre>
+            <button type="button" class="prompt__copy" aria-label="Copy the prompt">
+              <span>copy prompt</span>
+            </button>
+          </div>
+
           <ul class="beta__send">
             <li>
-              The command ends with a link to a GitHub issue that is
-              <strong>already filled in</strong>.
+              Either way you end with a GitHub issue that is
+              <strong>already filled in</strong>. Nothing is sent for you.
             </li>
-            <li>Nothing is sent for you. <strong>You read it</strong>, then you post it.</li>
             <li>
-              The link holds counts, error classes and versions.
+              It holds counts, error classes and versions.
               <strong>No test names, paths or page content.</strong>
             </li>
             <li>
@@ -304,55 +283,18 @@ Send this result (a pre-filled GitHub issue):
             </li>
           </ul>
 
-          <p class="beta__extra-label">Worth a line, if you have it</p>
-          <ol class="beta__questions">
-            <li class="beta__q">
-              <span class="beta__q-no" aria-hidden="true">Q1</span>
-              <span class="beta__q-text"
-                >Did your <strong>auth flow</strong> (sign-in, sign-up, password
-                reset) work end-to-end?</span
-              >
-            </li>
-            <li class="beta__q">
-              <span class="beta__q-no" aria-hidden="true">Q2</span>
-              <span class="beta__q-text"
-                >Any <strong>Turbo Stream / Turbo Frame</strong> behavior that
-                surprised you?</span
-              >
-            </li>
-            <li class="beta__q">
-              <span class="beta__q-no" aria-hidden="true">Q3</span>
-              <span class="beta__q-text"
-                >How much <strong>CI memory</strong> did you free up — and could
-                you raise parallelism?</span
-              >
-            </li>
-          </ol>
-
-          <div class="beta__ctas">
-            <a
-              class="btn btn--primary"
-              href="{{ .Site.Params.github_url }}/issues/new/choose"
-              rel="noopener"
-            >
-              <span>Write a report by hand</span>
-              <span class="btn__arrow" aria-hidden="true">↗</span>
-            </a>
-          </div>
           <p class="beta__more">
-            Or
+            Prefer to talk first?
             <a href="{{ .Site.Params.github_url }}/discussions" rel="noopener"
-              >ask in Discussions</a
+              >Ask in Discussions</a
             >, read the
             <a
               href="{{ .Site.Params.github_url }}/blob/main/BETA_TESTING.md"
               rel="noopener"
               >beta guide</a
             >, or
-            <a
-              href="{{ .Site.Params.github_url }}#test-it-with-your-ai-agent"
-              rel="noopener"
-              >let your AI agent try it</a
+            <a href="{{ .Site.Params.github_url }}/issues/new/choose" rel="noopener"
+              >write a report by hand</a
             >.
           </p>
 
@@ -530,6 +472,46 @@ Send this result (a pre-filled GitHub issue):
         </ul>
       </div>
 
+      <div class="suite" aria-labelledby="suite-title">
+        <h3 class="suite__title" id="suite-title">On a real Rails suite</h3>
+        <p class="suite__lede">
+          Rails 8.1, Turbo and Stimulus, 24 system tests, on a laptop. Same
+          results on both drivers.
+        </p>
+        <div class="suite__scroll">
+          <table class="suite__table">
+            <thead>
+              <tr>
+                <th scope="col">Driver</th>
+                <th scope="col">Tests</th>
+                <th scope="col">Time</th>
+                <th scope="col">Memory per worker</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="is-lp">
+                <th scope="row">Lightpanda</th>
+                <td>24 / 24</td>
+                <td>6.89 s</td>
+                <td><strong>~17 MB</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">Chrome</th>
+                <td>24 / 24</td>
+                <td>7.09 s</td>
+                <td>~280 MB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="suite__foot">
+          The time is about the same: Capybara's own waits set the pace. The
+          gain is memory. A 2&nbsp;GB CI runner that holds one Chrome holds
+          eight to ten Lightpanda workers.
+          <a href="{{ "docs/#install" | relURL }}">Full setup in the docs →</a>
+        </p>
+      </div>
+
       <p class="why__source">
         Benchmarks ·
         <a href="https://lightpanda.io/" rel="noopener">lightpanda.io</a> ·
@@ -537,27 +519,7 @@ Send this result (a pre-filled GitHub issue):
       </p>
     </section>
 
-    <section
-      class="start wrap wrap--wide"
-      id="get-started"
-      aria-labelledby="start-title"
-    >
-      <header class="section__head">
-        <span class="section__no">03</span>
-        <h2 class="section__title" id="start-title">
-          <span class="section__title-text">Drop it in</span>
-        </h2>
-        <p class="section__deck">
-          One Gemfile line, one <code>driven_by</code>, one env var to switch
-          over — and you roll back by unsetting
-          <code>BROWSER=lightpanda</code>. Honest numbers from a real Rails 8
-          suite below.
-        </p>
-      </header>
-      <main id="main" class="content">
-        <div class="content__inner">{{ .Content }}</div>
-      </main>
-    </section>
+    </main>
 
     <footer class="endrail wrap wrap--wide">
       <div class="endrail__inner">
@@ -599,36 +561,11 @@ Send this result (a pre-filled GitHub issue):
         <li>
           <a href="#why"><span>02</span><em>Why</em></a>
         </li>
-        <li>
-          <a href="#get-started"><span>03</span><em>Setup</em></a>
-        </li>
       </ol>
       <span class="hero__index-arrow" aria-hidden="true">↓</span>
     </nav>
 
     <script>
-      /* wrap markdown h2-led chapters into <section class="chapter"> for snap + min-height */
-      (function () {
-        var inner = document.querySelector(".content__inner");
-        if (!inner) return;
-        var nodes = Array.from(inner.childNodes);
-        var firstH2 = inner.querySelector(":scope > h2[id]");
-        if (!firstH2) return;
-        var chapter = null;
-        nodes.forEach(function (node) {
-          if (node.nodeType === 1 && node.tagName === "H2" && node.id) {
-            chapter = document.createElement("section");
-            chapter.className = "chapter";
-            chapter.id = "chapter-" + node.id;
-            chapter.setAttribute("aria-labelledby", node.id);
-            inner.insertBefore(chapter, node);
-            chapter.appendChild(node);
-          } else if (chapter && (node.nodeType === 1 || node.nodeType === 3)) {
-            chapter.appendChild(node);
-          }
-        });
-      })();
-
       /* smooth-scroll for in-page hash links */
       (function () {
         var links = document.querySelectorAll('a[href^="#"]');
@@ -674,7 +611,7 @@ Send this result (a pre-filled GitHub issue):
       (function () {
         if (!("IntersectionObserver" in window)) return;
         var targets = document.querySelectorAll(
-          ".section__head, .why__manifesto, .why__pillars > *, .why__stats > *, .why__source, .fit, .beta__try, .beta__ask, .endrail__inner",
+          ".section__head, .why__manifesto, .why__pillars > *, .why__stats > *, .suite, .why__source, .beta__try, .beta__ask, .endrail__inner",
         );
         targets.forEach(function (el) {
           el.classList.add("reveal");
@@ -881,6 +818,27 @@ Send this result (a pre-filled GitHub issue):
           { passive: true },
         );
         update();
+      })();
+
+      /* copy the agent prompt */
+      (function () {
+        var btn = document.querySelector(".prompt__copy");
+        var text = document.querySelector(".prompt__text");
+        if (!btn || !text) return;
+        if (!navigator.clipboard) {
+          btn.hidden = true;
+          return;
+        }
+        btn.addEventListener("click", function () {
+          navigator.clipboard.writeText(text.innerText.trim()).then(function () {
+            btn.classList.add("is-copied");
+            btn.querySelector("span").textContent = "copied";
+            setTimeout(function () {
+              btn.classList.remove("is-copied");
+              btn.querySelector("span").textContent = "copy prompt";
+            }, 1600);
+          });
+        });
       })();
 
       /* copy-to-clipboard for code blocks */
