@@ -83,8 +83,8 @@ decidim-account-js:
     #4529 closed #4528 and shipped in 1.0.5. The 2026-11-29 smoke run
     (46238180671) still hit two Remove buttons before uploading in both specs.
   next_step: >-
-    In Decidim, share an in-flight preload for each attachment between page
-    initialization and the modal-open handler, then rerun both avatar specs.
+    Test a bounded driver-side wait for outstanding page-load requests against
+    the original avatar specs. The application and its assertions are the migration contract.
   patterns:
     - 'account_spec\.rb # Account when on the account page update avatar'
 
