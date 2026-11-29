@@ -1,0 +1,194 @@
+/* ============================================================
+   beta — sample report, agent prompt, send list · why — real-suite table
+   ============================================================ */
+.beta__send code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ink-3);
+  border: 1px solid var(--ink-line);
+  color: var(--gold-soft);
+}
+.beta__more a,
+.suite__foot a {
+  color: var(--paper);
+  text-decoration: underline;
+  text-decoration-color: var(--ruby);
+  text-underline-offset: 3px;
+}
+
+/* sample output under the report command */
+.beta__report {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--ink-line);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--paper-dim);
+}
+.beta__report code {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+/* right column — what gets sent */
+.beta__send {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--paper-mute);
+}
+.beta__send li {
+  padding-left: 14px;
+  border-left: 2px solid color-mix(in oklab, var(--bamboo) 55%, var(--ink-line));
+}
+.beta__send strong {
+  color: var(--paper);
+  font-weight: 600;
+}
+.beta__extra-label {
+  margin: 0 0 6px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+.beta__more {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--paper-dim);
+}
+
+/* A step is a grid row: without this its code block sets the column's minimum
+   width, and one long line made the whole page scroll sideways on a phone. */
+.beta__step-body {
+  min-width: 0;
+}
+
+/* the agent prompt */
+.beta__ask-lede {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--paper-mute);
+}
+.prompt {
+  position: relative;
+  margin: 0 0 18px;
+  border: 1px solid color-mix(in oklab, var(--bamboo) 30%, var(--ink-line));
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+}
+.prompt__text {
+  margin: 0;
+  padding: 14px 16px 46px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--paper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt__text code {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.prompt__copy {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--ink-line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.prompt__copy:hover {
+  background: #fff;
+}
+.prompt__copy:focus-visible {
+  outline: 2px solid var(--bamboo);
+  outline-offset: 2px;
+}
+.prompt__copy.is-copied {
+  background: var(--bamboo);
+  border-color: var(--bamboo);
+}
+
+/* why — numbers from a real Rails suite */
+.suite {
+  margin: clamp(20px, 3vh, 36px) 0 clamp(14px, 2vh, 22px);
+  padding: clamp(14px, 2vh, 22px) clamp(18px, 2.2vw, 30px);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius);
+  background: var(--ink-2);
+}
+.suite__title {
+  margin: 0 0 4px;
+  font-family: var(--display);
+  font-size: clamp(17px, 1.4vw, 20px);
+  font-weight: 600;
+  color: var(--paper);
+}
+.suite__lede,
+.suite__foot {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--paper-mute);
+}
+.suite__scroll {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.suite__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.suite__table th,
+.suite__table td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--ink-line);
+  color: var(--paper-mute);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.suite__table thead th {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+.suite__table tbody th {
+  color: var(--paper);
+  font-weight: 600;
+}
+.suite__table .is-lp strong {
+  color: var(--bamboo);
+}

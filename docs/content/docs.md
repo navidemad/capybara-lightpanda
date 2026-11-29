@@ -286,6 +286,29 @@ single server across workers should hold — every session gets its own
 but nothing here covers it, so prove it on your own workload before relying on
 it.
 
+### GitHub Actions
+
+Fetch the browser in its own step, so HTTP stubs such as WebMock or VCR never
+see the download, and cache it between runs:
+
+```yaml
+# .github/workflows/system_tests.yml
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/lightpanda
+          key: lightpanda-${{ hashFiles('Gemfile.lock') }}
+      - run: bundle exec capybara-lightpanda install
+      - run: bundle exec rails test test/system/
+        env: { BROWSER: lightpanda }
+```
+
 ## What works { #what-works }
 
 | Capybara surface | Status |
