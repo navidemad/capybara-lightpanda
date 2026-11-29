@@ -74,6 +74,16 @@ You can try the gem next to your current driver.<br>
 [BETA_TESTING.md](BETA_TESTING.md) shows how to turn it on with one env var.<br>
 To go back, drop the env var.
 
+Then tell us how it went. One command runs your system tests and writes the report:
+
+```bash
+bundle exec capybara-lightpanda report
+```
+
+It prints the results and a link to a GitHub issue that is already filled in.<br>
+You read the issue before you post it.<br>
+The link has no test names, no file paths and no page content.
+
 ## Test it with your AI agent
 
 Do you use an AI coding agent, such as Claude Code or Codex?<br>
@@ -115,6 +125,8 @@ Step 2. Set up
 Step 3. Run
 - Run the system tests with the current driver. Save the results and the time.
 - Run them again with BROWSER=lightpanda. Save the results and the time.
+  `bundle exec capybara-lightpanda report -- <test command>` does this run and
+  prints the counts.
 - Keep only the tests that pass with the current driver and fail with
   Lightpanda. Run each one alone, one more time. Drop it if it now passes.
 

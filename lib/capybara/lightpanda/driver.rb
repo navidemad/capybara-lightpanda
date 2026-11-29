@@ -18,6 +18,7 @@ module Capybara
         @options = options
         @browser = nil
         @started = false
+        Report.install
       end
 
       # A browser whose CDP connection died still owns a process (running, or a
@@ -55,6 +56,7 @@ module Capybara
 
       def visit(url)
         @started = true
+        Report.visited(self)
         browser.go_to(url)
       end
 
