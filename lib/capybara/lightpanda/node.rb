@@ -65,7 +65,8 @@ module Capybara
       def visible_text
         blanks, line_break = driver.keep_cell_tabs? ? TAB_KEEPING_BLANKS : BLANKS
         text = call(VISIBLE_TEXT_JS, driver.webdriver_text?)
-        text = call(WEBDRIVER_TEXT_JS) if text == false
+        return call(WEBDRIVER_TEXT_JS) if text == false
+
         text.to_s
             .gsub(/\A[[:space:]&&[^\u00A0]]+/, "")
             .gsub(/[[:space:]&&[^\u00A0]]+\z/, "")
@@ -1184,6 +1185,17 @@ module Capybara
       WEBDRIVER_TEXT_JS = <<~JS.freeze
         function() {
           const document = this.ownerDocument, window = document.defaultView;
+          // Some builds expose an empty computed white-space value. Use the
+          // inherited value or the HTML default before the atom folds text.
+          function defaultWhiteSpace(element) {
+            for (let el = element; el; el = el.parentElement) {
+              const value = window.getComputedStyle(el).getPropertyValue("white-space");
+              if (value) return value;
+              if (el.localName === "textarea") return "pre-wrap";
+              if (el.localName === "pre" || el.localName === "listing" || el.localName === "xmp") return "pre";
+            }
+            return "normal";
+          }
           return (#{File.read(File.expand_path('vendor/selenium-atoms/get_text.js', __dir__))})(this);
         }
       JS

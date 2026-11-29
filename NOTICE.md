@@ -112,4 +112,5 @@ The gem includes the generated `GET_TEXT` atom distributed by ChromeDriver
 from Selenium revision `c0b8ff6451419542dcecc53c922e1a79e4dc3940`.
 The JavaScript is the concatenated C++ string array in
 [Chromium's atoms.cc](https://chromium.googlesource.com/chromium/src/+/ae0f56c4bcb1561737be769584b9d2f5e5fcaf46/third_party/selenium-atoms/atoms.cc).
+Our copy supplies a fallback at the two computed `white-space` reads for browsers that return an empty value.
 Its license notices accompany the atom in `lib/capybara/lightpanda/vendor/selenium-atoms/`.
