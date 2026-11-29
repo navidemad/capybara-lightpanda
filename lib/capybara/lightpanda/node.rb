@@ -586,11 +586,17 @@ module Capybara
       # browser fires that one trusted `change` now, as SET_VALUE_JS does for
       # other fields, and not a second one when the next field takes focus.
       def write_value(str)
-        return call(SET_VALUE_JS, str) if str.empty? || !(self["minlength"] || self["maxlength"])
-        return if call(SET_PREFIX_JS, str[0...-1]) == false
+        return call(SET_VALUE_JS, str) if str.empty?
 
-        send_keys(str[-1])
+        last_char = call(SET_PREFIX_JS, str)
+        return call(SET_VALUE_JS, str) if last_char.nil?
+        return if last_char == false
+
+        driver.browser.focus_unreachable_frames if @frame_scoped
+        call(SEND_KEYS_FOCUS_JS, true)
+        driver.browser.keyboard.type_character(last_char)
         call(COMMIT_EDIT_JS)
+        driver.browser.wait_for_idle
       end
 
       def warn_unsupported_set_options(options)
@@ -1244,21 +1250,35 @@ module Capybara
         }
       JS
 
-      # The value before the last typed character, written without events:
-      # the typed key fires them. false for a read-only field (left alone).
+      # The typed key supplies the final character and marks the field as user
+      # edited. Sanitize on a detached copy first: e.g. single-line inputs strip
+      # line breaks, and the keyboard would interpret one as Enter.
       SET_PREFIX_JS = <<~JS
         function(value) {
           if (this.readOnly || this.hasAttribute('readonly')) return false;
-          this.value = value;
-          return true;
+          if (this.tagName !== 'TEXTAREA' && !/^(text|search|url|tel|email|password)$/.test(this.type)) return null;
+          if (!this.hasAttribute('minlength') && !this.hasAttribute('maxlength')) return null;
+
+          var copy = this.cloneNode(false);
+          copy.value = value;
+          var chars = Array.from(copy.value);
+          var last = chars.pop();
+          var prefix = chars.join('');
+          copy.value = prefix;
+          // Prefix assignment can itself sanitize (e.g. trim an email).
+          if (!last || copy.value !== prefix) return null;
+
+          this.value = prefix;
+          return last;
         }
       JS
 
       COMMIT_EDIT_JS = <<~JS
         function() {
-          if (this.ownerDocument.activeElement !== this) return;
+          var doc = this.ownerDocument;
+          if (doc.activeElement !== this) return;
           this.blur();
-          this.focus();
+          if (this.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) this.focus();
         }
       JS
 
@@ -1337,7 +1357,7 @@ module Capybara
       # it. A node inside an editing host that can't take focus itself (the
       # <p> of a rich-text editor) focuses its host, as in Chrome.
       SEND_KEYS_FOCUS_JS = <<~JS
-        function() {
+        function(moveCaretToEnd) {
           var doc = this.ownerDocument;
           var frameFocused = true;
           // A cross-origin frame's frameElement is null in Chrome; Lightpanda
@@ -1353,7 +1373,7 @@ module Capybara
           var selection = doc.defaultView && doc.defaultView.getSelection();
           var caretInside = this !== doc.body ||
             !!(selection && selection.rangeCount && this.contains(selection.anchorNode));
-          if (doc.activeElement === this && frameFocused && caretInside) return;
+          if (!moveCaretToEnd && doc.activeElement === this && frameFocused && caretInside) return;
           this.focus();
           if (doc.activeElement !== this) {
             var host = this.isContentEditable ? this.parentElement : null;
