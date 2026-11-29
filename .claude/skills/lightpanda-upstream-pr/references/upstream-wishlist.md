@@ -224,11 +224,13 @@ Three independent issues:
 - **Gem workaround**: none. Skip-listed: `node #send_keys should send special characters` (#2) only — `should generate key events` (#1) never was.
 - **Drop-on-fix**: done — the `should send special characters` skip was removed with the 2026-10-03 floor bump to 9994 (#3424). Sub-item (1) needs nothing.
 
-### B8. Datalist option-fill UI not implemented
+### B8. `HTMLDataListElement.options` missing — Capybara can't pick a datalist suggestion
 
-- **Want**: clicking an option in a `<datalist>`-bound input fills the input.
+- **Today (verified 2026-11-29 on 1.0.6 and nightly 12587; main 12610 by source)**: `input.list` returns the `<datalist>`, but `datalist.options` is `undefined` (`webapi/element/html/DataList.zig` has no accessor). Capybara's `select 'Audi', from: 'manufacturer'` on an `<input list>` reads `(this.list||{}).options` and raises `Unable to find datalist option`. No pick-list UI is needed: Capybara then just sets the value.
+- **Want**: [HTML § 4.10.8](https://html.spec.whatwg.org/multipage/form-elements.html#dom-datalist-options): a live `HTMLCollection` of the datalist's `option` descendants (Chrome 156: length 2 on the repro).
 - **Gem workaround**: none. Skip-listed: `#select input with datalist should select an option`.
-- **Drop-on-fix**: remove skip pattern.
+- **Drop-on-fix**: remove the skip pattern once the floor includes the fix.
+- **Upstream**: not filed as of 2026-11-29. Fix ready on branch `fix-datalist-options` (worktree `~/code/upstream/browser-datalist-options`): an `options` accessor returning `collections.NodeLive(.tag)` with `.option`, fixture `src/browser/tests/element/html/datalist.html` (`WebApi: HTML.DataList`, fails with the accessor removed). Repro and issue draft in `browser:repro/datalist-options/`.
 
 ### B9. Frame-closed detection insufficient
 
@@ -429,6 +431,32 @@ Three independent issues:
 - **Gem workaround**: `node.rb#SEND_KEYS_FOCUS_JS` reads `frameElement` through a try/catch (`frameOf`), and `Browser#focus_unreachable_frames` focuses the `<iframe>` from the parent before typing (PR #330). The parent-side focus stays: Chrome also stops the walk at the boundary.
 - **Drop-on-fix**: `frameOf`'s try/catch once the floor includes the fix; check the walk's `frame.ownerDocument.defaultView` step can't run on a cross-origin element first.
 - **Upstream issue**: #4830 (still open 2026-11-29), **Upstream PR**: #4831 — **MERGED 2026-11-29, build 12606** (main only: not in nightly 12587 or release 1.0.6); filed by us. Branch `fix-cross-origin-frame-element` on the fork (worktree `~/code/upstream/browser-frame-element`); fixture `src/browser/tests/frames/cross_origin_frame_element.html` (`WebApi: Frames`); repro `browser:repro/cross-origin-frame-element/` (`fetch --dump html`) exits 1 on 1.0.5, 0 on the branch build (12587 + fix). Filed publicly by the user's choice although upstream `SECURITY.md` asks for private reports (it is a cross-origin DOM read).
+
+### A67. `Input.dispatchMouseEvent` ignores `modifiers` — mouse events never report held keys
+
+- **Today (verified 2026-11-29 on 1.0.6 and nightly 12587; main 12610 by source)**: the handler's params struct (`server/cdp/domains/input.zig`) has no `modifiers` field, and `user_input.zig#triggerMousePress/Release/Move` build their `Gesture` with empty `Modifiers`, though `triggerClick`, `triggerDrag` and `dispatchKeyEvent` honor the bitmask. `modifiers: 9` gives `altKey`/`shiftKey` false on mousedown, mouseup and click.
+- **Want**: [CDP](https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-dispatchMouseEvent) bit field Alt=1, Ctrl=2, Meta=4, Shift=8 on every event the message fires (Chrome).
+- **Gem workaround**: `node.rb#pointer_drag_to` sends the bits anyway (PR #340). Skip-listed: `node #drag_to should simulate (a single|multiple) held down modifier keys?` and `should support key aliases`.
+- **Drop-on-fix**: remove those two patterns once the floor includes the fix.
+- **Upstream**: not filed as of 2026-11-29. Fix ready on branch `fix-mouse-event-modifiers` (worktree `~/code/upstream/browser-mouse-modifiers`): `modifiers: u4` threaded into the three triggers (BiDi and Zig-test callers pass `.{}`), test `cdp.input: dispatchMouseEvent modifiers reach the mouse events` (fails with the value dropped). Repro (Node built-in WebSocket) and issue draft in `browser:repro/mouse-event-modifiers/`.
+
+### A68. An iframe lays out at the top page's viewport width
+
+- **Today (verified 2026-11-29 on nightly 12587 and 1.0.6)**: in a `width=300` iframe, `innerWidth` is 300 (`Window.iframeViewport`) but blocks are 1920px wide: `layout.zig` sizes the root from `owner.page.getViewport()`, as do `@media` matching (`StyleManager.zig`), `Element.zig`, `Document.zig` and `Range.zig`.
+- **Want**: the frame's own viewport as its initial containing block (Chrome 156: 300 on the repro).
+- **Real-world impact**: `obscured?` reports frame content as covered (its center falls outside the frame). Skip-listed: `node #obscured? should work in frames` and `in nested iframes`.
+- **Gem workaround**: none.
+- **Drop-on-fix**: remove those two patterns.
+- **Upstream**: not filed as of 2026-11-29; issue draft (no PR: a frame-level viewport accessor across ~10 call sites, maintainers' call) and `fetch` repro in `browser:repro/iframe-viewport-width/`.
+
+### A69. Absolutely positioned boxes are left out of the document's scrollable overflow
+
+- **Today (verified 2026-11-29 on nightly 12587)**: with a positioned box at `left: 3000px; top: 4000px` over 2500px of flow content, `documentElement.scrollWidth`/`scrollHeight` are 1920/2505 and `scrollTo` clamps at `0,1425` (`Document.scrollSize`, `Element.rootScrollSize`). Related upstream #4171 (overflow containers).
+- **Want**: [CSS Overflow 3 scrollable overflow](https://www.w3.org/TR/css-overflow-3/#scrollable) includes positioned descendants (Chrome 156: 3200/4200).
+- **Real-world impact**: an element placed far down can't be scrolled into view, so `obscured?` stays true. Skip-listed: `node #obscured? should see elements outside the viewport as obscured` and both `#all with obscured filter … outside the viewport` examples.
+- **Gem workaround**: none; `scroll_to` is also a no-op gem-side, so the fix needs a gem change too.
+- **Drop-on-fix**: implement `scroll_to` via `scrollIntoView`/`scrollTo`, then remove the three patterns.
+- **Upstream**: not filed as of 2026-11-29; issue draft and `fetch` repro in `browser:repro/scroll-extent-positioned/`.
 
 ## C. Inherent limitations (out of scope — no rendering engine)
 
