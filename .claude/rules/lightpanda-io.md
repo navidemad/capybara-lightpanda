@@ -146,7 +146,7 @@ Release 1.0.6 (12298–12447). Validated 2026-11-28 on the 1.0.6 aarch64-macos r
 - `Access-Control-Allow-Headers: *` also covers `Authorization` (#4729, 12377), as every browser does against the spec.
 - `getComputedStyle().display` reports the value stylesheets set (#4762, 12427). A fixed or absolute box with `top` and `bottom` takes its height from both (#4765, 12434), closing #4263 (fixed inset overlays). Hit testing orders by every `z-index` (#4767, 12436).
 
-Nightly 12587 (12448–12587) and main to 12610, not in 1.0.6. Not validated against the full suites:
+Nightly 12587 (12448–12587) and main to 12610, not in 1.0.6. Validated 2026-11-29 on nightly 12587 (aarch64-macos): `test:all` 843 runs and `spec:shared:parallel` green, skip audit 0/43. Entries above 12587 are main only and not validated:
 
 - IntersectionObserver keeps every observation and re-checks it against layout geometry (#4772, 12451): an element that moves or scrolls into the viewport now fires later, where it used to get one entry and no more. Turbo lazy frames (`loading="lazy"`) ride this path. ResizeObserver honors `box` and fires on content changes (#4770, 12453). Both deliver on one rendering task (#4803, 12548), every 5 ms slowing to 100 ms, that doesn't hold the page from being done; the use-after-free it introduced (ResizeObserver callbacks queueing microtasks) is fixed by #4829 (12587, in the published nightly; nightly 12585 had it).
 - A property read resolves `var(--x)` (#4781, 12520), so `display: var(--d)` hides and Tailwind 4 utilities apply; `getComputedStyle` still returns unsubstituted values for properties the style manager doesn't track. `text-transform: capitalize` applies to innerText, and form controls default to `none` (#4779, 12497).
