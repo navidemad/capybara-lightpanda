@@ -101,6 +101,7 @@ module Capybara
 
         command = command.drop(1) if command.first == "--"
         command = default_test_command if command.empty?
+        provision_browser
 
         Dir.mktmpdir("capybara-lightpanda-report") do |dir|
           started = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)
@@ -114,6 +115,16 @@ module Capybara
           # A signalled child has no exit status: still a failure.
           summary.empty? ? 1 : ($CHILD_STATUS.exitstatus || 1)
         end
+      end
+
+      # The driver downloads the browser lazily, inside the test process, where
+      # WebMock or VCR block the request. This process stubs nothing, so fetch
+      # it here first. A failure is not final: the suite may still find a
+      # binary on PATH or at a configured browser_path.
+      def provision_browser
+        Binary.install
+      rescue Error, SystemCallError, SocketError => e
+        @err.puts("capybara-lightpanda: could not fetch the browser ahead of the run (#{e.message})")
       end
 
       def default_test_command
