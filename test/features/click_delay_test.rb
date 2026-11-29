@@ -25,6 +25,51 @@ describe "Capybara::Lightpanda::Node#click delay" do
     assert_equal "hold longer", session.find(:css, "#result").text
   end
 
+  it "releases on the pressed element when a handler inserts a new button" do
+    session.execute_script(<<~JS)
+      document.body.insertAdjacentHTML('beforeend',
+        '<div id="wrapper"><span id="original">Press</span></div>');
+      const wrapper = document.getElementById('wrapper');
+      const order = document.getElementById('order');
+      for (const type of ['mousedown', 'mouseup', 'click']) {
+        wrapper.addEventListener(type, event => {
+          order.textContent += type + ':' + event.target.id + ' ';
+          if (type === 'mousedown') {
+            wrapper.insertAdjacentHTML('afterbegin', '<button id="other">Other action</button>');
+          }
+        });
+      }
+    JS
+
+    session.find("#wrapper").click(delay: 0.05)
+
+    assert_equal "mousedown:original mouseup:original click:original", session.find("#order").text
+  end
+
+  it "completes a navigation started by the press" do
+    session.execute_script(<<~JS)
+      document.getElementById('hold').addEventListener('mousedown', () => {
+        location.href = '/lightpanda/click_position';
+      });
+    JS
+
+    session.find("#hold").click(delay: 0.2)
+
+    assert_equal "/lightpanda/click_position", session.current_path
+  end
+
+  it "waits for a slow navigation that starts while the button is held" do
+    session.execute_script(<<~JS)
+      document.getElementById('hold').addEventListener('mousedown', () => {
+        location.href = '/lightpanda/nav_wait/slow';
+      });
+    JS
+
+    session.find("#hold").click(delay: 0.1)
+
+    session.assert_current_path("/lightpanda/nav_wait/slow", wait: 0)
+  end
+
   it "opens the context menu on press, before a delayed release" do
     session.find(:css, "#hold").right_click(delay: 0.4)
 
