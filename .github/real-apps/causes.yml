@@ -54,15 +54,15 @@ campfire-lexxy-composer-state:
 goodjob-chart-drag:
   confidence: confirmed
   summary: >-
-    The chart range helper uses Cuprite's coordinate-based mouse API to drag between ticks.
-    The gem has no equivalent mouse object. The chart controller calls
-    setPointerCapture on pointerdown before it installs its drag listeners.
-    That browser API is still missing on nightly 12616 (verified 2026-11-29).
-    The driver also needs coordinate mouse input once pointer capture is available.
+    The coordinate mouse delivers trusted pointer events to the chart canvas.
+    On a browser without setPointerCapture, the chart's pointerdown handler
+    throws before it installs the move and release listeners. The URL retains
+    the original preset or the upper-edge navigation marker.
   reference: "lightpanda-io/browser#4568"
-  driver_hint: Run chart drags that use screen coordinates with Cuprite (Chrome).
+  driver_hint: Run chart drags requiring pointer capture with Cuprite (Chrome).
   patterns:
-    - "undefined method 'mouse' for (?:an instance of )?Capybara::Lightpanda::Browser"
+    - 'dragging the index chart\nexpected "/good_job/performance\?chart_range=1h" to match /chart_start=/'
+    - 'upper-edge drag without crossing the four-digit canonical boundary\nexpected "/good_job/performance\?[^"]*after_at=drag-navigation-marker[^"]*" not to match /after_at=/'
 
 goodjob-chart-rendering:
   confidence: confirmed

@@ -247,6 +247,7 @@ module Capybara
       # short-circuit on the new client, so find_modal silently sees no
       # javascriptDialogOpening events.
       def clear_session_state
+        @mouse&.reset
         @headers.reset
         @page_events_enabled = false
         @modal_handler_installed = false
@@ -554,6 +555,10 @@ module Capybara
       end
       private :navigation_requested?, :sniff_navigation_start
 
+      def mouse
+        @mouse ||= Mouse.new(self)
+      end
+
       def keyboard
         @keyboard ||= Keyboard.new(self)
       end
@@ -679,16 +684,6 @@ module Capybara
         response = page_command("Runtime.evaluate", expression: "document", contextId: context_id)
         raise_on_js_error!("cross_origin_frame_document", "document", response)
         response.dig("result", "objectId")
-      end
-
-      # Keep capability checks such as respond_to?(:mouse) accurate for suites
-      # that already fall back to another driver.
-      def method_missing(name, *args) # rubocop:disable Style/MissingRespondToMissing
-        return super unless name == :mouse
-
-        message = "undefined method 'mouse' for #{self.class}. Coordinate mouse input needs rendered layout. " \
-                  "Run this example with Cuprite (Chrome)."
-        raise NoMethodError.new(message, name, args, receiver: self)
       end
 
       def initialize_console_buffers

@@ -531,8 +531,8 @@ onto a few root causes instead of scattering:
 
 - **No rendering engine** (good_job, 2): one spec compares rendered column
   offsets, another computes text contrast from resolved colors.
-- **No coordinate mouse** (good_job, 2): dragging a range on a chart needs
-  Cuprite's `mouse` API and pointer capture in the browser.
+- **Pointer capture** (good_job, 2): the mouse reaches the chart, but its drag
+  handler needs the browser to implement `setPointerCapture`.
 - The Solidus shipment alert now passes locally. Its recorded text is available through `switch_to.alert.text` after JavaScript resumes, and `.accept` acknowledges it once.
 - **A browser timing bug** (Campfire, 1): a custom element registers too late
   and a saved draft is lost

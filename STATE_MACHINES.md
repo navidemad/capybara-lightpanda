@@ -384,6 +384,10 @@ Concurrency scope: transport callers share synchronized command IDs and per-comm
 
 ---
 
+## 16. Coordinate mouse input
+
+Each browser session starts at (0, 0) with no buttons held. A successful move updates the position after each step. A press adds its button to the held set and a release removes it. A session reset or reconnect clears both the position and the held set.
+
 ## Defects
 
 Ranked by impact. Evidence comes from probes against Lightpanda 1.0.3 through the real driver, unless marked as code reading.
