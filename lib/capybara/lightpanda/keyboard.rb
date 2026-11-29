@@ -156,6 +156,12 @@ module Capybara
         end
       end
 
+      # A form fill promises key events for its final character even when
+      # there is no physical US-layout key for it.
+      def type_character(char)
+        raw_dispatch(self.class.char_definition(char) || { key: char, text: char })
+      end
+
       private
 
       # Every modifier keyDown gets its keyUp, even when a key in the chord
