@@ -131,6 +131,16 @@ bundle exec capybara-lightpanda install -r ./test/support/capybara.rb  # honor y
 bundle exec capybara-lightpanda install --force    # re-download over a cached file
 ```
 
+The same command can run your system tests on Lightpanda and sum up the
+result, with a link to a pre-filled issue you can send us. The link holds the
+counts, the error classes and the versions; test names, paths and page content
+stay on your machine:
+
+```bash
+bundle exec capybara-lightpanda report                                # bin/rails test:system, or rspec spec/system
+bundle exec capybara-lightpanda report -- bin/rails test test/system  # or your own command
+```
+
 A nightly can be made reproducible too: download one once, keep
 it as a build artifact or bake it into your CI image, and point `browser_path`
 at it. The gem never downloads when that is set, so the
@@ -275,6 +285,29 @@ single server across workers should hold — every session gets its own
 `BrowserContext`, which is the boundary cookies, storage and targets live in —
 but nothing here covers it, so prove it on your own workload before relying on
 it.
+
+### GitHub Actions
+
+Fetch the browser in its own step, so HTTP stubs such as WebMock or VCR never
+see the download, and cache it between runs:
+
+```yaml
+# .github/workflows/system_tests.yml
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/lightpanda
+          key: lightpanda-${{ hashFiles('Gemfile.lock') }}
+      - run: bundle exec capybara-lightpanda install
+      - run: bundle exec rails test test/system/
+        env: { BROWSER: lightpanda }
+```
 
 ## What works { #what-works }
 
@@ -500,9 +533,7 @@ onto a few root causes instead of scattering:
   offsets, another computes text contrast from resolved colors.
 - **Pointer capture** (good_job, 2): the mouse reaches the chart, but its drag
   handler needs the browser to implement `setPointerCapture`.
-- **Selenium-only semantics** (Solidus, 1): the spec accepts an alert after it
-  opened, with `switch_to.alert`. Lightpanda answers a dialog before the action
-  that opens it, so use `accept_alert { … }`.
+- The Solidus shipment alert now passes locally. Its recorded text is available through `switch_to.alert.text` after JavaScript resumes, and `.accept` acknowledges it once.
 - **A browser timing bug** (Campfire, 1): a custom element registers too late
   and a saved draft is lost
   ([#4856](https://github.com/lightpanda-io/browser/issues/4856)).

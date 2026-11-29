@@ -25,6 +25,7 @@ module Capybara
           on("Page.javascriptDialogOpening") do |params|
             entry = { type: params["type"], message: params["message"] }
             @modal_messages_mutex.synchronize do
+              entry[:recorded_alert] = !@modal_armed && entry[:type] == "alert"
               @modal_messages << entry
               @modal_arrived.broadcast
               # The pre-arm slot is single-shot on both sides: Lightpanda
@@ -95,6 +96,48 @@ module Capybara
           raise_modal_not_found(type, text, last_seen_message)
         end
 
+        def recorded_alert
+          @modal_messages_mutex.synchronize do
+            entry = @modal_messages.find { |item| item[:recorded_alert] } || @modal_messages.first
+            raise Capybara::ModalNotFound, "No recorded alert" unless entry
+            unless entry[:recorded_alert]
+              raise Capybara::NotSupportedByDriverError,
+                    "Use a pre-armed accept_confirm or accept_prompt for this dialog"
+            end
+
+            RecordedAlert.new(entry[:message]) do
+              @modal_messages_mutex.synchronize do
+                index = @modal_messages.index { |item| item.equal?(entry) }
+                raise Capybara::ModalNotFound, "Alert already consumed" unless index
+
+                @modal_messages.delete_at(index)
+              end
+            end
+          end
+        end
+
+        def accept_recorded_alert(text: nil, wait: options.timeout)
+          regexp = text.is_a?(Regexp) ? text : (text && Regexp.new(Regexp.escape(text.to_s)))
+          entry, last = wait_for_modal_message(regexp, Utils::Wait.deadline(wait), recorded: true)
+          return entry[:message] if entry
+
+          raise_modal_not_found(:alert, text, last)
+        end
+
+        class RecordedAlert
+          attr_reader :text
+
+          def initialize(text, &acknowledge)
+            @text = text
+            @acknowledge = acknowledge
+          end
+
+          def accept
+            @acknowledge.call
+            nil
+          end
+        end
+
         private
 
         # The dialog find_modal claims must come from the block about to run,
@@ -147,11 +190,13 @@ module Capybara
         # deadline, the latter only for the ModalNotFound diagnostic. The
         # loop re-checks after every wake-up: a broadcast can be for a dialog
         # that doesn't match, and ConditionVariable#wait may wake spuriously.
-        def wait_for_modal_message(regexp, deadline)
+        def wait_for_modal_message(regexp, deadline, recorded: false)
           @modal_messages_mutex.synchronize do
             loop do
-              match = @modal_messages.find { |m| regexp.nil? || m[:message].to_s.match?(regexp) }
-              return [@modal_messages.delete(match), nil] if match
+              index = @modal_messages.index do |m|
+                (!recorded || m[:recorded_alert]) && (regexp.nil? || m[:message].to_s.match?(regexp))
+              end
+              return [@modal_messages.delete_at(index), nil] if index
 
               remaining = Utils::Wait.remaining(deadline)
               return [nil, @modal_messages.last&.dig(:message)] if remaining.zero?

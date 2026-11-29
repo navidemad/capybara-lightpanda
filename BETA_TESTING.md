@@ -1,7 +1,7 @@
 # Beta testing capybara-lightpanda
 
 <!-- version-bearing — keep in sync with lib/capybara/lightpanda/version.rb -->
-`capybara-lightpanda` is `0.21.0` — public beta. Real Rails suites are how we find the edges. This guide is the shortest path from "I'm curious" to "I have data and an opinion."
+`capybara-lightpanda` is `0.22.1` — public beta. Real Rails suites are how we find the edges. This guide is the shortest path from "I'm curious" to "I have data and an opinion."
 
 ## TL;DR — try it in 5 minutes
 
@@ -78,6 +78,16 @@ BROWSER=lightpanda bundle exec rails test test/system/
 BROWSER=lightpanda bundle exec rspec spec/system/
 ```
 
+Or let the gem run it and write the report for you:
+
+```bash
+bundle exec capybara-lightpanda report
+# or name the command:
+bundle exec capybara-lightpanda report -- bundle exec rspec spec/system/checkout_spec.rb
+```
+
+It sets `BROWSER=lightpanda`, runs your tests, then prints how many of the examples that opened a page passed, the failures grouped by error class, and a link to a pre-filled GitHub issue. You read the issue before you post it. The link holds the counts, the error classes and the versions; test names, paths and page content stay on your machine.
+
 **Rollback is the env var.** Drop `BROWSER=lightpanda` and your suite returns to whatever driver you had before. `Gemfile.lock` is the only persistent change.
 
 ## Parallel test suites
@@ -135,6 +145,7 @@ When you file feedback, three signals matter most:
 
 ## How to file
 
+- **The quick way** → `bundle exec capybara-lightpanda report` (above) fills in the right form for you.
 - **Something broke** → [Beta feedback issue template](https://github.com/navidemad/capybara-lightpanda/issues/new?template=beta-feedback.yml). Repro snippet + a parity check on your previous driver is the gold standard.
 - **It worked** → [Beta success template](https://github.com/navidemad/capybara-lightpanda/issues/new?template=it-worked.yml). Numbers if you measured. Optional public credit.
 - **Want to talk first** → [Discussions](https://github.com/navidemad/capybara-lightpanda/discussions). Drop your suite size + Rails/Turbo versions in the intake thread.

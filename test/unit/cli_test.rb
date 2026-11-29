@@ -63,4 +63,65 @@ describe Capybara::Lightpanda::CLI do
     assert_equal 1, run_cli("bogus")
     assert_includes @err.string, "Usage:"
   end
+
+  describe "report" do
+    before { Capybara::Lightpanda::Binary.stubs(:install) }
+
+    def script(body) = ["ruby", "-e", body]
+
+    it "fetches the browser first, from this process, where no HTTP stub can block the download" do
+      Capybara::Lightpanda::Binary.expects(:install).once
+
+      run_cli("report", "--", *script("exit 0"))
+    end
+
+    it "still runs the suite when the download fails, since a binary may be on PATH" do
+      Capybara::Lightpanda::Binary.stubs(:install).raises(Capybara::Lightpanda::BinaryNotFoundError, "offline")
+
+      run_cli("report", "--", *script(<<~RUBY))
+        File.write(File.join(ENV["CAPYBARA_LIGHTPANDA_REPORT"], "1.jsonl"), %({"status":"passed","id":"x"}\n))
+      RUBY
+
+      assert_includes @out.string, "Lightpanda ran 1 example: 1 passed"
+      assert_includes @err.string, "could not fetch the browser"
+    end
+
+    it "passes the test command through untouched, flags included" do
+      run_cli("report", "--", *script(<<~RUBY), "--", "--tag", "js")
+        exit 3 unless ARGV == %w[--tag js]
+        File.write(File.join(ENV["CAPYBARA_LIGHTPANDA_REPORT"], "1.jsonl"), %({"status":"passed","id":"x"}\n))
+      RUBY
+
+      assert_includes @out.string, "Lightpanda ran 1 example: 1 passed"
+    end
+
+    it "fails when no example drove Lightpanda, rather than report an empty success" do
+      assert_equal 1, run_cli("report", "--", *script("exit 0"))
+      assert_includes @out.string, "No example visited a page"
+    end
+
+    it "selects Lightpanda for the suite unless the tester chose a driver name" do
+      run_cli("report", "--", *script(<<~RUBY))
+        File.write(File.join(ENV["CAPYBARA_LIGHTPANDA_REPORT"], "1.jsonl"),
+                   %({"status":"failed","id":"BROWSER=\#{ENV["BROWSER"]}"}\n))
+      RUBY
+
+      assert_includes @out.string, "BROWSER=lightpanda"
+    end
+
+    it "returns the suite's exit status so CI still sees a red run" do
+      status = run_cli("report", "--", *script(<<~RUBY))
+        File.write(File.join(ENV["CAPYBARA_LIGHTPANDA_REPORT"], "1.jsonl"), %({"status":"failed","id":"x"}\n))
+        exit 7
+      RUBY
+
+      assert_equal 7, status
+    end
+
+    it "explains what to pass when it cannot guess the test command" do
+      Dir.mktmpdir { |dir| Dir.chdir(dir) { assert_equal 1, run_cli("report") } }
+
+      assert_includes @err.string, "pass your test command"
+    end
+  end
 end

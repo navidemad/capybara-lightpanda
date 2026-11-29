@@ -18,6 +18,7 @@ module Capybara
         @options = options
         @browser = nil
         @started = false
+        Report.install
       end
 
       # A browser whose CDP connection died still owns a process (running, or a
@@ -55,6 +56,7 @@ module Capybara
 
       def visit(url)
         @started = true
+        Report.visited(self)
         browser.go_to(url)
       end
 
@@ -278,6 +280,8 @@ module Capybara
       # find_modal owns the wait default (browser.options.timeout) — pass
       # wait only when the caller overrode it.
       def accept_modal(type, **options, &block)
+        return browser.accept_recorded_alert(**options.slice(:text, :wait).compact) if type == :alert && !block
+
         browser.accept_modal(type, text: options[:with])
         block&.call
         browser.find_modal(type, **{ text: options[:text], wait: options[:wait] }.compact)

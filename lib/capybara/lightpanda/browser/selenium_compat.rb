@@ -268,19 +268,18 @@ module Capybara
           page_command(method.to_s, **params)
         end
 
-        # Selenium's post-hoc `switch_to.alert` cannot be honored: Lightpanda
-        # requires the accept/dismiss response to be armed BEFORE the action
-        # that opens the dialog (LP.handleJavaScriptDialog, upstream #2261 —
-        # Page.handleJavaScriptDialog deliberately errors), so by the time a
-        # caller could ask for the alert there is nothing left to answer. Fake
-        # it and the dialog silently keeps whatever default it already took.
-        # Raise with the migration instead of NoMethodError.
+        class TargetLocator
+          def initialize(browser)
+            @browser = browser
+          end
+
+          def alert
+            @browser.recorded_alert
+          end
+        end
+
         def switch_to
-          raise ::Capybara::NotSupportedByDriverError,
-                "Lightpanda arms dialog responses before the triggering action, so Selenium's " \
-                "post-hoc switch_to.alert has nothing to act on. Wrap the action instead: " \
-                "accept_alert/accept_confirm/accept_prompt (or Driver#accept_modal/#dismiss_modal), " \
-                "which pre-arm the response and still expose the dialog text."
+          TargetLocator.new(self)
         end
       end
     end

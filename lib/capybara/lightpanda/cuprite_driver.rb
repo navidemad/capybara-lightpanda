@@ -22,6 +22,7 @@ module Capybara
     class CupriteDriver < Driver
       def visit(url)
         @started = true
+        Report.visited(self)
         browser.go_to(url) do |result|
           error = result&.fetch("errorText", nil)
           next if error.to_s.empty? || error == "net::ERR_ABORTED"
