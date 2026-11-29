@@ -1120,6 +1120,31 @@ class TestApp
     HTML
   end
 
+  # A press-and-hold button: it confirms only when the button stays down
+  # 300 ms, as delete-confirm and long-press menus do.
+  get "/lightpanda/press_and_hold" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <body>
+          <button id="hold">Hold to delete</button>
+          <p id="result"></p>
+          <p id="order"></p>
+          <script>
+            var btn = document.getElementById('hold'), down = 0;
+            ['mousedown', 'contextmenu', 'mouseup', 'click'].forEach(function(t) {
+              btn.addEventListener(t, function() { document.getElementById('order').textContent += t + ' '; });
+            });
+            btn.addEventListener('mousedown', function() { down = Date.now(); });
+            btn.addEventListener('mouseup', function() {
+              document.getElementById('result').textContent = Date.now() - down >= 300 ? 'deleted' : 'hold longer';
+            });
+          </script>
+        </body>
+      </html>
+    HTML
+  end
+
   get "/lightpanda/click_events_test" do
     <<~HTML
       <!DOCTYPE html>
