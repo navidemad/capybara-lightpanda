@@ -37,9 +37,10 @@ module Capybara
         browser.wait_for_reload(timeout)
       end
 
-      # Cuprite returns innerText's tab between table cells ("Total due\t$0.00").
+      # Cuprite reads textarea text through the native innerText getter.
       def webdriver_text? = false
 
+      # Cuprite returns innerText's tab between table cells ("Total due\t$0.00").
       def keep_cell_tabs?
         true
       end
