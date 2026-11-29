@@ -90,6 +90,19 @@ class SeleniumContractTest < Minitest::Test
     assert @page.has_content?("Tracking Number FOOBAR", wait: 0)
   end
 
+  def test_rejected_edit_keeps_the_saved_textarea_text_separate_from_its_value
+    @page.execute_script(<<~JS)
+      document.body.innerHTML = '<div id="row">Memo <textarea id="memo">Initial</textarea></div>';
+      const memo = document.querySelector('#memo');
+      memo.defaultValue = 'Lottery Won';
+      memo.value = 'Unsaved change';
+    JS
+    assert_equal "Unsaved change", @page.find("#memo").value
+    assert_equal "Lottery Won", @page.find("#memo").text
+    assert @page.find("#row").has_text?("Memo Lottery Won", normalize_ws: true, wait: 0)
+    refute @page.find("#row").has_text?("Unsaved change", wait: 0)
+  end
+
   def test_picture_overlay_keyboard_shortcuts_use_focus_at_perform_time
     @page.execute_script(<<~JS)
       document.body.innerHTML = '<button id="picture">Open picture</button>';

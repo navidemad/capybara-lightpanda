@@ -37,22 +37,6 @@
 # entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
 # goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
-selenium-textarea-text:
-  confidence: confirmed
-  summary: >-
-    After a failed memo save the row stays in edit mode, so the memo text is
-    hidden and the expected "Memo Lottery Won" can only come from the
-    textarea's child text (its defaultValue, set by the previous successful
-    save). Selenium's visible-text atom includes a textarea's child text;
-    innerText, which this gem reads, does not, so the spec is written against
-    a Selenium-only reading. Booted locally on 11912 (2026-11-08): the memo
-    POSTs go 200 then the spec's stubbed 400, no console error, and
-    `row.innerText` is "Memo\t". Stock solidus runs Firefox via Selenium.
-    Chrome/Cuprite not run, but innerText excludes textarea content there too.
-    Fails by design; matching Selenium would diverge from Chrome.
-  patterns:
-    - "store_credits_spec\\.rb # Store credits admin displaying a store credit details page lets edit store credit's memo"
-
 selenium-only-api:
   confidence: confirmed
   summary: >-
