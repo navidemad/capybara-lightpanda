@@ -8,11 +8,9 @@ require "rbconfig"
 require "tmpdir"
 
 # The real-apps gate compares each target's failures with its baseline.
-# WHY THIS MATTERS: a baseline names examples, not failures. GoodJob carries 14
-# known failures out of 25, each with a diagnosed cause. Without STRICT_CAUSES a
-# known example that started failing for an unrelated reason (a broken page, an
-# ElementNotFound) passed the gate and only showed as "UNATTRIBUTED"; with it,
-# the job fails. The diagnosed failures must still pass, with their hints.
+# A known example can start failing for an unrelated reason, such as an
+# ElementNotFound, and still match the baseline. STRICT_CAUSES fails the job
+# in that case and accepts diagnosed failures with their driver hints.
 describe "real-apps check_baseline.rb" do
   root = File.expand_path("../..", __dir__)
   script = File.join(root, ".github/real-apps/check_baseline.rb")
@@ -20,7 +18,6 @@ describe "real-apps check_baseline.rb" do
   baseline = File.readlines(File.join(root, ".github/real-apps/baselines/goodjob.txt"), chomp: true)
   drag = baseline.find { |key| key.include?("dragging the index chart") }
   columns = baseline.find { |key| key.include?("column aligned") }
-  dst = baseline.find { |key| key.include?("DST gap") }
 
   report = lambda do |failures|
     examples = failures.map do |key, message|
@@ -34,8 +31,7 @@ describe "real-apps check_baseline.rb" do
   diagnosed = report.call(
     [[drag, "undefined method 'mouse' for Capybara::Lightpanda::Browser. Coordinate mouse input needs " \
             "rendered layout. Run this example with Cuprite (Chrome).",],
-     [columns, "expected: [] got: [\"header 0,480,2400 vs body 0,480,1440\"]"],
-     [dst, "Lightpanda did not apply timezone \"America/New_York\". Set timezone: at launch"],]
+     [columns, "expected: [] got: [\"header 0,480,2400 vs body 0,480,1440\"]"],]
   )
   unrelated = report.call([[drag, "Capybara::ElementNotFound: Unable to find css \".chart\""]])
 

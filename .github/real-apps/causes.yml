@@ -60,7 +60,8 @@ selenium-only-api:
     honour it: Lightpanda arms a dialog response before the action that opens
     it, so there is nothing to accept afterwards, and the gem raises
     NotSupportedByDriverError pointing at accept_alert/accept_confirm. Fails by
-    design. Solidus's split-shipment spec hits it once the optgroup bug (fixed
+    design. Browser issue #2260 records the two-client reproduction on nightly 12616.
+    Solidus's split-shipment spec hits it once the optgroup bug (fixed
     upstream in #3058) no longer stops the flow earlier.
   patterns:
     - "undefined method [`']switch_to"
@@ -79,44 +80,26 @@ decidim-account-js:
     A 2 s sleep before the click gives one item and passes. load_images: true
     does not close the race (3/5 still Ambiguous). Booted locally on 1.0.3
     (2026-11-08). Behind it, "can update avatar" also needs
-    `li progress[value='100']`, set only from xhr.upload progress events,
-    which Lightpanda never fires (webapi/net/XMLHttpRequestUpload.zig at
-    d2f387cae; no upstream issue).
+    `li progress[value='100']`, set from xhr.upload progress events. Upstream
+    #4529 closed #4528 and shipped in 1.0.5. The 2026-11-29 smoke run
+    (46238180671) still hit two Remove buttons before uploading in both specs.
   next_step: >-
-    Gem option to settle the network briefly after visit (bounded, never
-    raising; LP.waitUntil networkalmostidle above 11698), decided against its
-    cost on long-polling pages. Upstream: dispatch upload
-    loadstart/progress/load/loadend from XMLHttpRequest.send.
+    Test a bounded driver-side wait for outstanding page-load requests against
+    the original avatar specs. The application and its assertions are the migration contract.
   patterns:
     - 'account_spec\.rb # Account when on the account page update avatar'
 
 campfire-lexxy-composer-state:
-  confidence: partial
+  confidence: confirmed
   summary: >-
-    Lexxy's HTML import loses the draft, upstream. Re-diagnosed 2026-11-16 on
-    1.0.4 and nightly 12181 with the local harness: the earlier event-loop
-    story (import() settling before Lexxy's `setTimeout(defineElements, 0)`,
-    "Error connecting controller TypeError") is gone. Both its fixes landed
-    (#4531 import() ordering, #4554 readyState), there are no page errors,
-    and the editor is a connected, upgraded LexicalEditorElement whose
-    Lexical root is the content div. Back in the first room, `#restoreDraft`
-    reads the draft from localStorage and sets `.value`, but the Lexical
-    state stays empty (root + one empty paragraph). The `.value` getter only
-    returns its cached string, which is why the draft looked restored. Even
-    after mount, `ed.value = "<p>x</p>"` changes nothing. The steps check
-    out on their own: `ed.$generateNodesFromDOM(parsedDoc)` returns the
-    paragraph from DOMParser and from createHTMLDocument, and Lexical's `p`
-    conversion matches. So the nodes are lost in `#setEditorHtml`'s
-    `$getRoot().clear().selectEnd().insertNodes(nodes)` or right after it:
-    the update commits with one dirty node and no error reaches
-    `editor._onError`. The CI message ("no matches", no "with text") hid
-    this: the editor exists but its text is empty (the finder-hints gap, #247).
-  next_step: >-
-    Break inside Lexical's RangeSelection.insertNodes (and $getRoot().clear()
-    / selectEnd()) on Lightpanda with a non-minified Lexxy build, in the
-    composer's `set value` update, and compare with Chrome. Typed input works
-    (keys go through another path), so look for a DOM or selection API the
-    programmatic insert path calls.
+    While a static module dependency is still loading, Lightpanda blocks a due
+    timer that registers the Lexxy custom element. Stimulus restores the saved
+    HTML before the element upgrades. The write creates an own value property
+    that shadows the editor setter. Replaying the write through the setter
+    passes all 11 assertions in Campfire's draft test. A standalone reproduction
+    lost the draft in 10/10 runs on nightly 12616 and restored it in 6/6 on Chrome.
+    The earlier import ordering fix (#4531) covers already-fetched modules.
+  reference: "lightpanda-io/browser#4856"
   patterns:
     - 'test_an_unsent_message_is_kept_as_a_draft'
 
@@ -124,7 +107,11 @@ goodjob-chart-drag:
   confidence: confirmed
   summary: >-
     The chart range helper uses Cuprite's coordinate-based mouse API to drag between ticks.
-    The gem has no equivalent mouse object.
+    The gem has no equivalent mouse object. The chart controller calls
+    setPointerCapture on pointerdown before it installs its drag listeners.
+    That browser API is still missing on nightly 12616 (verified 2026-11-29).
+    The driver also needs coordinate mouse input once pointer capture is available.
+  reference: "lightpanda-io/browser#4568"
   driver_hint: Run chart drags that use screen coordinates with Cuprite (Chrome).
   patterns:
     - "undefined method 'mouse' for (?:an instance of )?Capybara::Lightpanda::Browser"
@@ -134,6 +121,13 @@ goodjob-chart-rendering:
   summary: >-
     The responsive table assertion compares rendered column offsets. The range controls
     assertion computes text contrast from resolved styles. Both require a rendering browser.
+    On nightly 12616 (verified 2026-11-29), getComputedStyle returned default
+    foreground and background colors for a stylesheet rule with either literal
+    colors or custom properties. Inline literal colors returned the declared colors.
+    Upstream #2836 addressed the inline part of #2733. Stylesheet colors
+    are tracked in lightpanda-io/browser#4852. The column offsets also expose
+    Lightpanda ignoring a zero flex basis for items with an explicit width
+    (lightpanda-io/browser#4853).
   driver_hint: Run rendered alignment and contrast assertions with Cuprite (Chrome).
   patterns:
     - 'Performance Page keeps every performance column aligned[^\n]*\n.*header [\d,]+ vs body [\d,]+'
