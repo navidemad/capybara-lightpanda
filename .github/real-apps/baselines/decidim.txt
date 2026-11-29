@@ -1,2 +1,0 @@
-./spec/system/account_spec.rb # Account when on the account page update avatar can update avatar
-./spec/system/account_spec.rb # Account when on the account page update avatar shows error when image is too big
