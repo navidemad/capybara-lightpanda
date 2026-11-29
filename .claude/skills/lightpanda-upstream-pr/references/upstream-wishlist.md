@@ -230,7 +230,7 @@ Three independent issues:
 - **Want**: [HTML § 4.10.8](https://html.spec.whatwg.org/multipage/form-elements.html#dom-datalist-options): a live `HTMLCollection` of the datalist's `option` descendants (Chrome 156: length 2 on the repro).
 - **Gem workaround**: none. Skip-listed: `#select input with datalist should select an option`.
 - **Drop-on-fix**: remove the skip pattern once the floor includes the fix.
-- **Upstream**: not filed as of 2026-11-29. Fix ready on branch `fix-datalist-options` (worktree `~/code/upstream/browser-datalist-options`): an `options` accessor returning `collections.NodeLive(.tag)` with `.option`, fixture `src/browser/tests/element/html/datalist.html` (`WebApi: HTML.DataList`, fails with the accessor removed). Repro and issue draft in `browser:repro/datalist-options/`.
+- **Upstream issue**: #4846, **Upstream PR**: #4850 (open as of 2026-11-29, filed by us). Branch `fix-datalist-options` (worktree `~/code/upstream/browser-datalist-options`): an `options` accessor returning `collections.NodeLive(.tag)` with `.option`, fixture `src/browser/tests/element/html/datalist.html` (`WebApi: HTML.DataList`, fails with the accessor removed). Repro in `browser:repro/datalist-options/`.
 
 ### B9. Frame-closed detection insufficient
 
@@ -438,7 +438,7 @@ Three independent issues:
 - **Want**: [CDP](https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-dispatchMouseEvent) bit field Alt=1, Ctrl=2, Meta=4, Shift=8 on every event the message fires (Chrome).
 - **Gem workaround**: `node.rb#pointer_drag_to` sends the bits anyway (PR #340). Skip-listed: `node #drag_to should simulate (a single|multiple) held down modifier keys?` and `should support key aliases`.
 - **Drop-on-fix**: remove those two patterns once the floor includes the fix.
-- **Upstream**: not filed as of 2026-11-29. Fix ready on branch `fix-mouse-event-modifiers` (worktree `~/code/upstream/browser-mouse-modifiers`): `modifiers: u4` threaded into the three triggers (BiDi and Zig-test callers pass `.{}`), test `cdp.input: dispatchMouseEvent modifiers reach the mouse events` (fails with the value dropped). Repro (Node built-in WebSocket) and issue draft in `browser:repro/mouse-event-modifiers/`.
+- **Upstream issue**: #4847, **Upstream PR**: #4851 (open as of 2026-11-29, filed by us). Branch `fix-mouse-event-modifiers` (worktree `~/code/upstream/browser-mouse-modifiers`): `modifiers: u4` threaded into the three triggers (BiDi and Zig-test callers pass `.{}`), test `cdp.input: dispatchMouseEvent modifiers reach the mouse events` (fails with the value dropped). Repro (Node built-in WebSocket) in `browser:repro/mouse-event-modifiers/`.
 
 ### A68. An iframe lays out at the top page's viewport width
 
@@ -447,7 +447,7 @@ Three independent issues:
 - **Real-world impact**: `obscured?` reports frame content as covered (its center falls outside the frame). Skip-listed: `node #obscured? should work in frames` and `in nested iframes`.
 - **Gem workaround**: none.
 - **Drop-on-fix**: remove those two patterns.
-- **Upstream**: not filed as of 2026-11-29; issue draft (no PR: a frame-level viewport accessor across ~10 call sites, maintainers' call) and `fetch` repro in `browser:repro/iframe-viewport-width/`.
+- **Upstream issue**: #4848 (open as of 2026-11-29, filed by us; no PR: a frame-level viewport accessor across ~10 call sites, maintainers' call). `fetch` repro in `browser:repro/iframe-viewport-width/`.
 
 ### A69. Absolutely positioned boxes are left out of the document's scrollable overflow
 
@@ -456,7 +456,7 @@ Three independent issues:
 - **Real-world impact**: an element placed far down can't be scrolled into view, so `obscured?` stays true. Skip-listed: `node #obscured? should see elements outside the viewport as obscured` and both `#all with obscured filter … outside the viewport` examples.
 - **Gem workaround**: none; `scroll_to` is also a no-op gem-side, so the fix needs a gem change too.
 - **Drop-on-fix**: implement `scroll_to` via `scrollIntoView`/`scrollTo`, then remove the three patterns.
-- **Upstream**: not filed as of 2026-11-29; issue draft and `fetch` repro in `browser:repro/scroll-extent-positioned/`.
+- **Upstream issue**: #4849 (open as of 2026-11-29, filed by us), no PR. `fetch` repro in `browser:repro/scroll-extent-positioned/`.
 
 ## C. Inherent limitations (out of scope — no rendering engine)
 
