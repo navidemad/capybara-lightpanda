@@ -464,7 +464,7 @@ External `<link rel="stylesheet">` files are fetched and parsed by default — t
 ## Validated against real apps { #validation }
 
 Capability tables are self-reported, so here is the other kind of evidence: CI
-patches seven production Rails codebases to run *their own* specs on this driver,
+patches ten open-source Ruby codebases to run *their own* specs on this driver,
 against a pinned upstream SHA, weekly and on demand.
 [The patches](https://github.com/navidemad/capybara-lightpanda/tree/main/.github/real-apps/patches)
 double as worked migration examples, Gemfile and driver-registration diff
@@ -473,15 +473,18 @@ included.
 | App | Was on | Specs exercised | Examples | Known failures |
 |---|---|---|---|---|
 | [forem](https://github.com/forem/forem) | Chrome (CDP) | `homepage`, `comments`, `articles`, `authentication` system specs | 228 | **0** |
-| [solidus](https://github.com/solidusio/solidus) | Selenium | all of `spec/features/admin` | 338 | 3 |
+| [solidus](https://github.com/solidusio/solidus) | Selenium | all of `spec/features/admin` | 338 | 1 |
 | [spree](https://github.com/spree/spree) | Selenium | admin: getting-started, settings, API keys, option types, customers | 40 | **0** |
-| [decidim](https://github.com/decidim/decidim) | Selenium | `accesslist`, `account` system specs | 32 | 2 |
+| [decidim](https://github.com/decidim/decidim) | Selenium | `accesslist`, `account` system specs | 32 | **0** |
 | [campfire](https://github.com/basecamp/once-campfire) | Selenium | the whole system suite (Minitest, ActionCable + Turbo Streams) | 27 | 1 |
 | [mastodon](https://github.com/mastodon/mastodon) | Playwright | `home`, `log_in`, `log_out` system specs | 11 | **0** |
 | [alonetone](https://github.com/sudara/alonetone) | Playwright | `pages`, `account_requests`, `users` features | 5 | **0** |
+| [good_job](https://github.com/bensheldon/good_job) | Cuprite | `performance`, `cleaner`, `theme` system specs | 25 | 4 |
+| [TryRuby](https://github.com/ruby/TryRuby) | Cuprite | the URL-hash playground examples (Middleman, not Rails) | 4 | **0** |
+| [alchemy_cms](https://github.com/AlchemyCMS/alchemy_cms) | Selenium (Firefox) | picture-library keyboard navigation | 2 | **0** |
 
-On the latest run (2026-11-18), 674 of 681 examples passed: the 6 catalogued
-failures in the table, plus one Campfire composer test still being diagnosed.
+On the latest run (2026-11-29), 706 of 712 examples passed. The 6 failures
+are the ones in the table, and each has a confirmed cause.
 Apart from Solidus's admin features and Campfire's system suite, these are
 deliberate spec subsets, not whole suites — chosen to cover the interactive
 surface without a 40-minute job. Every known failure is catalogued in
@@ -491,10 +494,21 @@ link to the upstream gap. A failure matching *no* recorded cause fails the job,
 so an unexplained regression can't hide inside an accepted baseline.
 
 Read the table as a shape rather than a score. The failures that remain cluster
-onto a few root causes — no `xhr.upload` progress events (Decidim's avatar
-upload), synthetic layout geometry (Solidus), Selenium-only semantics — instead
-of scattering. That's the profile to expect on your own suite too, and it's why
-triaging goes faster than a raw count suggests.
+onto a few root causes instead of scattering:
+
+- **No rendering engine** (good_job, 2): one spec compares rendered column
+  offsets, another computes text contrast from resolved colors.
+- **No coordinate mouse** (good_job, 2): dragging a range on a chart needs
+  Cuprite's `mouse` API and pointer capture in the browser.
+- **Selenium-only semantics** (Solidus, 1): the spec accepts an alert after it
+  opened, with `switch_to.alert`. Lightpanda answers a dialog before the action
+  that opens it, so use `accept_alert { … }`.
+- **A browser timing bug** (Campfire, 1): a custom element registers too late
+  and a saved draft is lost
+  ([#4856](https://github.com/lightpanda-io/browser/issues/4856)).
+
+That's the profile to expect on your own suite too, and it's why triaging goes
+faster than a raw count suggests.
 
 ## Troubleshooting { #troubleshooting }
 
