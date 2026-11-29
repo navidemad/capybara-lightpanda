@@ -1,2 +1,1 @@
 ./spec/features/admin/orders/shipments_spec.rb # Shipments when split shipment can split item
-./spec/features/admin/store_credits_spec.rb # Store credits admin displaying a store credit details page lets edit store credit's memo
