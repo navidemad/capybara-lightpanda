@@ -71,9 +71,6 @@ RSpec.configure do |config|
       # CLICK_JS never hit-tests, so a covered element is clicked anyway
       # rather than raising for Capybara to retry.
       /node #click should not retry clicking when wait is disabled/,
-      # The delay option requires pointer behavior beyond synthetic DOM events.
-      /node #click delay/,
-      /node #right_click delay/,
       # Computed style. Narrowed 2026-07-24 (AUDIT_SKIPS run against nightly
       # 8285): getComputedStyle now resolves cascade-aware display/visibility,
       # synthetic width/height, and CSS initial values for
