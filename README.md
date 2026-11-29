@@ -17,7 +17,7 @@ A [Capybara](https://github.com/teamcapybara/capybara) driver for [Lightpanda](h
 We saw these numbers on a Rails 8.1 app with 24 system tests.<br>
 The two drivers took the same time, about 7 seconds.
 
-Each week, we run the driver on the tests of [seven real Rails apps](https://navidemad.github.io/capybara-lightpanda/docs/#validation).
+Each week, we run the driver on the tests of [ten real apps](https://navidemad.github.io/capybara-lightpanda/docs/#validation).
 
 **[Read the docs on the website →](https://navidemad.github.io/capybara-lightpanda/docs/)**<br>
 You will find all the options there, setup recipes, Turbo, and help with errors.
