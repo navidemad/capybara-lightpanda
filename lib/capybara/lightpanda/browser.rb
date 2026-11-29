@@ -480,28 +480,7 @@ module Capybara
       private_constant :SNIFF_WINDOW, :NAVIGATION_REQUEST_GRACE
 
       def wait_for_idle
-        prior_context_iteration = @default_context_event.iteration
-        prior_navigation_iteration = @navigation_event.iteration
-        sniff_deadline = monotonic_time + SNIFF_WINDOW
-        navigating = false
-        extended = false
-        loop do
-          navigating = @navigation_event.iteration > prior_navigation_iteration
-          break if navigating
-          break if @default_context_event.iteration > prior_context_iteration
-
-          if monotonic_time > sniff_deadline
-            break if extended
-
-            # Asked once. The answer can come from the new document when the
-            # navigation starts during the read (count 0), so loop once more
-            # either way: the start is checked again before leaving.
-            extended = true
-            sniff_deadline = monotonic_time + (navigation_requested? ? NAVIGATION_REQUEST_GRACE : 0)
-            next
-          end
-          sleep 0.001
-        end
+        navigating = sniff_navigation_start
 
         # Only a navigation this action started is awaited: one left pending
         # by an earlier load must not make every later click pay the timeout.
@@ -526,6 +505,34 @@ module Capybara
       rescue Error
         false
       end
+
+      # Whether the action started a main-frame navigation: true as soon as
+      # its start arrives, false when the context swaps first or the sniff
+      # window ends without one. Past the window, the page is asked once
+      # whether the action requested a navigation; if it did, the window is
+      # extended by NAVIGATION_REQUEST_GRACE. The answer can come from the new
+      # document when the navigation starts during the read (count 0), so the
+      # loop checks the start once more either way before leaving.
+      def sniff_navigation_start
+        prior_context_iteration = @default_context_event.iteration
+        prior_navigation_iteration = @navigation_event.iteration
+        deadline = monotonic_time + SNIFF_WINDOW
+        asked = false
+        loop do
+          return true if @navigation_event.iteration > prior_navigation_iteration
+          return false if @default_context_event.iteration > prior_context_iteration
+
+          if monotonic_time > deadline
+            return false if asked
+
+            asked = true
+            deadline = monotonic_time + (navigation_requested? ? NAVIGATION_REQUEST_GRACE : 0)
+            next
+          end
+          sleep 0.001
+        end
+      end
+      private :navigation_requested?, :sniff_navigation_start
 
       def keyboard
         @keyboard ||= Keyboard.new(self)
