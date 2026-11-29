@@ -65,7 +65,26 @@ describe Capybara::Lightpanda::CLI do
   end
 
   describe "report" do
+    before { Capybara::Lightpanda::Binary.stubs(:install) }
+
     def script(body) = ["ruby", "-e", body]
+
+    it "fetches the browser first, from this process, where no HTTP stub can block the download" do
+      Capybara::Lightpanda::Binary.expects(:install).once
+
+      run_cli("report", "--", *script("exit 0"))
+    end
+
+    it "still runs the suite when the download fails, since a binary may be on PATH" do
+      Capybara::Lightpanda::Binary.stubs(:install).raises(Capybara::Lightpanda::BinaryNotFoundError, "offline")
+
+      run_cli("report", "--", *script(<<~RUBY))
+        File.write(File.join(ENV["CAPYBARA_LIGHTPANDA_REPORT"], "1.jsonl"), %({"status":"passed","id":"x"}\n))
+      RUBY
+
+      assert_includes @out.string, "Lightpanda ran 1 example: 1 passed"
+      assert_includes @err.string, "could not fetch the browser"
+    end
 
     it "passes the test command through untouched, flags included" do
       run_cli("report", "--", *script(<<~RUBY), "--", "--tag", "js")
