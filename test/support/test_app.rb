@@ -1628,6 +1628,22 @@ class TestApp
   VISIT_SCRIPT_DELAY = 2.5
   VISIT_IFRAME_DELAY = 8
 
+  get "/lightpanda/visit_wait/initial_fetch" do
+    <<~HTML
+      <button onclick="this.textContent = window.preloaded || 'duplicate preload'">Open</button>
+      <script>
+        addEventListener('load', () => setTimeout(() => {
+          fetch('/lightpanda/visit_wait/avatar').then(r => r.text()).then(value => window.preloaded = value)
+        }, 20))
+      </script>
+    HTML
+  end
+
+  get "/lightpanda/visit_wait/avatar" do
+    sleep 0.12
+    "ready"
+  end
+
   get "/lightpanda/visit_wait/late_module" do
     <<~HTML
       <!DOCTYPE html>

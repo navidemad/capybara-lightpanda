@@ -11,6 +11,8 @@ class FakeKeyboardBrowser
     @events = []
   end
 
+  def prepare_user_input; end
+
   def page_command(method, **params)
     @events << [method, params]
     {}

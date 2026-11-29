@@ -83,6 +83,7 @@ module Capybara
       # Capybara's Session#send_keys routes to Driver#send_keys; fan that out
       # to whatever element currently has focus.
       def send_keys(*keys)
+        browser.prepare_user_input
         active_element&.send_keys(*keys)
       end
 

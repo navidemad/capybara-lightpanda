@@ -51,28 +51,6 @@ selenium-only-api:
     - "undefined method [`']switch_to"
     - 'post-hoc switch_to\.alert'
 
-decidim-account-js:
-  confidence: confirmed
-  summary: >-
-    Not visibility: both "Remove" buttons are real. upload_field.js preloads
-    the existing avatar on page load with an async `await fetch(img.src)`
-    before `items.push`; the modal button re-runs preloadFiles while
-    `items.length === 0`. Lightpanda's visit returns before that fetch lands
-    (~40 ms later: images are not loaded, so no <img> holds back the load
-    event as in Chrome), the spec clicks at once, and the avatar is preloaded
-    twice (blobs/redirect + disk requested twice; 2 <li data-filename> items).
-    A 2 s sleep before the click gives one item and passes. load_images: true
-    does not close the race (3/5 still Ambiguous). Booted locally on 1.0.3
-    (2026-11-08). Behind it, "can update avatar" also needs
-    `li progress[value='100']`, set from xhr.upload progress events. Upstream
-    #4529 closed #4528 and shipped in 1.0.5. The 2026-11-29 smoke run
-    (46238180671) still hit two Remove buttons before uploading in both specs.
-  next_step: >-
-    Test a bounded driver-side wait for outstanding page-load requests against
-    the original avatar specs. The application and its assertions are the migration contract.
-  patterns:
-    - 'account_spec\.rb # Account when on the account page update avatar'
-
 campfire-lexxy-composer-state:
   confidence: confirmed
   summary: >-

@@ -12,7 +12,7 @@ Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Source audit veri
 
 ## CDP commands used by the gem
 
-All **36 distinct literal commands** below are admitted by the dispatch enums at 1.0.5 (12297), 1.0.6 (12447) and the audited SHA (12610), and the 14 Zig-emitted events below are still emitted there. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
+All **37 distinct literal commands** below are admitted by the dispatch enums at 1.0.5 (12297), 1.0.6 (12447) and the audited SHA (12610), and the 14 Zig-emitted events below are still emitted there. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
 
 **Multi-target CDP (#3945, in the floor):** per-page state lives on a `Target` (up to 16 per context, all closed by `disposeBrowserContext`), each its own inspector context group. `target_id` still equals the root frame id (`target.zig#id.toFrameId`), which `browser.rb#subscribe_to_navigation` relies on.
 
@@ -22,13 +22,15 @@ All **36 distinct literal commands** below are admitted by the dispatch enums at
 | DOM | `describeNode`, `setFileInputFiles` |
 | Emulation | `setDeviceMetricsOverride`, `setUserAgentOverride` |
 | Input | `dispatchKeyEvent`, `insertText` |
-| LP | `configureLoading`, `handleJavaScriptDialog`, `version` |
+| LP | `configureLoading`, `handleJavaScriptDialog`, `version`, `waitUntil` |
 | Network | `clearBrowserCache`, `clearBrowserCookies`, `deleteCookies`, `disable`, `enable`, `getAllCookies`, `getCookies`, `setCookie`, `setCookies`, `setExtraHTTPHeaders` |
 | Page | `addScriptToEvaluateOnNewDocument`, `captureScreenshot`, `enable`, `getLayoutMetrics`, `navigate`, `reload`, `setLifecycleEventsEnabled` |
 | Runtime | `callFunctionOn`, `enable`, `evaluate`, `getProperties`, `releaseObject` |
 | Target | `attachToTarget`, `createBrowserContext`, `createTarget`, `disposeBrowserContext` |
 
 Caller-controlled `command`, `page_command` and `execute_cdp` accept arbitrary names; these escape hatches are not a finite inventory. The opt-in Cuprite page's `cuprite_page.rb#command` forwards one of them, `Emulation.setTimezoneOverride`, then checks `Intl`'s zone and raises `NotSupportedByDriverError` when the browser ignored it: every release up to 1.0.5. `process.rb#build_args` passes `--cdp-allow-timezone-override` (see Emulation stubs) to a nightly/RC from 12374 and a release from 1.0.6. The `LP.getMarkdown` (driver.rb) and `Network.setBlockedURLs` (selenium_compat.rb) strings are doc-comment examples, not built-in calls.
+
+Before the first user input in a new main-frame document, `Browser#prepare_user_input` uses `LP.waitUntil` with `until: "settled"` (#4422, build 11698) to wait for brief page-initialization tasks, including requests started by timers. Lightpanda excludes intervals, timers longer than 100 ms and IntersectionObserver work from this condition.
 
 ### Subscribed events (16 distinct names)
 
@@ -46,7 +48,6 @@ Emission sites: `domains/browser.zig` (downloads), `network.zig` (requests/respo
 ```
 Page.setDocumentContent (#4304, 11433)                    Performance.getMetrics (#4305, 11426)
 CSS.getComputedStyleForNode (#4377, 11626)
-LP.waitUntil {until: load|domcontentloaded|networkalmostidle|networkidle|settled|done, timeout} (#4422, 11698; main frame only, also emits a `settled` Page.lifecycleEvent; `settled` ignores intervals, timers >100 ms and IntersectionObserver work)
 Page.createIsolatedWorld     Page.getFrameTree
 Page.getNavigationHistory    Page.navigateToHistoryEntry (same-document traversal fixed by #3903, 11113, in the floor; Browser#back keeps history.back())
 Page.removeScriptToEvaluateOnNewDocument
