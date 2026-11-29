@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "English"
 require "optparse"
 require_relative "errors"
 require_relative "binary"
@@ -25,6 +26,9 @@ module Capybara
           version            Print the version of the cached binary
           path               Print where the binary is (or would be) cached
           remove             Delete the cached binary
+          report [COMMAND]   Run your system tests on Lightpanda and print a
+                             result you can send us (COMMAND: your test command;
+                             default: bin/rails test:system, or rspec spec/system)
 
         Options:
       TEXT
@@ -41,6 +45,8 @@ module Capybara
 
       # Returns the process exit status.
       def run(argv)
+        return report(argv.drop(1)) if argv.first == "report"
+
         parser.parse!(argv)
         command, version = argv
         Binary.required_version = version if version
@@ -84,6 +90,40 @@ module Capybara
         raise BinaryNotFoundError, "no cached Lightpanda binary at #{Binary.install_path}" unless version
 
         @out.puts(version)
+      end
+
+      # Everything after `report` is the test command, flags included, so it
+      # skips the option parser. The child inherits the terminal: the tester
+      # sees their usual output, then the summary.
+      def report(command)
+        require "tmpdir"
+        require_relative "report/summary"
+
+        command = command.drop(1) if command.first == "--"
+        command = default_test_command if command.empty?
+
+        Dir.mktmpdir("capybara-lightpanda-report") do |dir|
+          started = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)
+          env = { "BROWSER" => ENV.fetch("BROWSER", "lightpanda"), "CAPYBARA_LIGHTPANDA_REPORT" => dir }
+          ran = system(env, *command)
+          raise Error, "could not run `#{command.join(' ')}`" if ran.nil?
+
+          seconds = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC) - started
+          summary = Report::Summary.load(dir, seconds: seconds)
+          @out.puts("", summary.to_s)
+          # A signalled child has no exit status: still a failure.
+          summary.empty? ? 1 : ($CHILD_STATUS.exitstatus || 1)
+        end
+      end
+
+      def default_test_command
+        return %w[bin/rails test:system] if Dir.exist?("test/system")
+
+        dir = %w[spec/system spec/features].find { |path| Dir.exist?(path) }
+        return ["bundle", "exec", "rspec", dir] if dir
+
+        raise Error, "no test/system, spec/system or spec/features here; " \
+                     "pass your test command: capybara-lightpanda report -- bin/rails test test/system"
       end
 
       def remove
