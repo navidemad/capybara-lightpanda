@@ -99,14 +99,14 @@ The gem's default `:lightpanda` registration reads this configuration, so `Capyb
 
 ## What we expect to fail (don't file these)
 
-These are browser-level limitations of Lightpanda itself, not bugs in the gem. Where the driver can't do something it raises `Capybara::NotSupportedByDriverError` (or `NotImplementedError` for a legacy coordinate drag) so you can `skip` cleanly.
+These are browser-level limitations of Lightpanda itself, not bugs in the gem. Where the driver can't do something it raises `Capybara::NotSupportedByDriverError` so you can `skip` cleanly.
 
 - **Real screenshots** — Lightpanda has no compositor. `page.save_screenshot` writes a blank image instead of raising, so screenshot-on-failure hooks keep working.
 - **Visual regression / pixel tests** — same reason.
 - **Scroll, pixel geometry, full `getComputedStyle`** — no layout engine. `@media` / `matchMedia` *do* work and evaluate against the `window_size` you configure; what's missing is reflow, so `getBoundingClientRect` stays synthetic.
 - **Service Workers, SharedWorker** — not implemented; Web Worker support is partial ([lightpanda#2017](https://github.com/lightpanda-io/browser/issues/2017)).
 - **WebAuthn / passkeys** — not implemented.
-- **Coordinate-based `drag_to` / `drag_by`** — no layout engine, no coordinates. HTML5 `Element#drop` (dropping files or data onto a dropzone) works since `0.6.0`.
+- **`drag_by`, and modifier keys on a pointer drag** — `drag_to` follows the pointer for libraries that aren't HTML5 (Dragula, jQuery UI, jsTree), but Lightpanda's mouse input doesn't carry held modifier keys yet. HTML5 `Element#drop` (dropping files or data onto a dropzone) works since `0.6.0`.
 - **JS dialogs fired outside Capybara's modal wrappers** — the gem pre-arms the dialog response before the triggering action, so `accept_confirm` / `dismiss_confirm` / `accept_prompt` & co. work, including the JS-side `confirm`/`prompt` return values. A dialog that opens *outside* one of those wrappers is auto-dismissed by Lightpanda.
 - **UA-based bot detection in your app** — Lightpanda identifies as `Lightpanda/1.0` and refuses any user agent containing `Mozilla`, by design, so the gem can't disguise it as Chrome. App code that gates signup, listens, or tracking on a browser-looking user agent will route the driver down the bot path — alonetone's `PreventAbuse` concern was the first real sighting. Allowlist `Lightpanda` (or skip the UA check) in your app's test environment. Device detection is different: `page.driver.user_agent = "Lightpanda/1.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile"` is accepted, and the `browser` and `device_detector` gems read it as an iPhone.
 - **Formatting through `document.execCommand`** (`bold`, `formatBlock`, `insertHTML`, …) — returns `false`. Text commands such as `insertText` work.

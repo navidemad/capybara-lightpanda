@@ -1098,6 +1098,35 @@ class TestApp
   # tests can assert the mousedown -> mouseup -> click order, and `#widget`
   # mimics select2: the panel opens from a `mousedown` listener (select2 v3
   # binds "mousedown touchstart", never "click").
+  # A pointer-driven sortable list, as Dragula or jQuery UI build one: the
+  # press picks an item, moves with the button held follow the pointer, and
+  # the release drops before the item under it.
+  get "/lightpanda/pointer_sortable" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <head><style>body { margin: 0 } li { height: 40px }</style></head>
+        <body>
+          <ul id="list"><li id="a">A</li><li id="b">B</li><li id="c">C</li></ul>
+          <script>
+            var held = null;
+            document.addEventListener('mousedown', function(e) {
+              if (e.isTrusted && e.target.tagName === 'LI') held = e.target;
+            });
+            document.addEventListener('mousemove', function(e) {
+              if (held && !(e.buttons & 1)) held = null;
+            });
+            document.addEventListener('mouseup', function(e) {
+              var over = document.elementFromPoint(e.clientX, e.clientY);
+              if (held && over && over.tagName === 'LI' && over !== held) over.parentNode.insertBefore(held, over);
+              held = null;
+            });
+          </script>
+        </body>
+      </html>
+    HTML
+  end
+
   get "/lightpanda/click_events_test" do
     <<~HTML
       <!DOCTYPE html>

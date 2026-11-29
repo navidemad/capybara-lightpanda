@@ -287,12 +287,7 @@ module Capybara
       def drag_to(other, html5: nil, delay: 0.05, drop_modifiers: [], **)
         keys = Array(drop_modifiers).map { |m| DRAG_MODIFIER_ALIASES.fetch(m.to_sym, m.to_sym).to_s }
         html5 = !call(LEGACY_DRAG_CHECK_JS) if html5.nil?
-        unless html5
-          raise NotImplementedError,
-                "drag_to needs coordinate mouse dispatch for non-HTML5 (legacy) drags, which Lightpanda " \
-                "cannot do (no layout). Run this example with Cuprite (Chrome) for coordinate-based dragging. " \
-                "For an HTML5 drop target, pass `html5: true` to simulate drag events."
-        end
+        return pointer_drag_to(other, delay, keys) unless html5
 
         driver.browser.evaluate_async(HTML5_DRAG_JS, self, other, (delay * 1000).to_i, keys)
         nil
@@ -413,7 +408,47 @@ module Capybara
         nil
       end
 
+      protected
+
+      # The element's center in the top page's viewport: CDP mouse input
+      # takes top-level coordinates, so a frame's offset is added (same-origin
+      # frames; a cross-origin frameElement is unreachable and adds nothing).
+      def viewport_center
+        call(VIEWPORT_CENTER_JS)
+      end
+
       private
+
+      POINTER_DRAG_STEPS = 5
+      CDP_MODIFIER_BITS = { "alt" => 1, "ctrl" => 2, "meta" => 4, "shift" => 8 }.freeze
+      private_constant :POINTER_DRAG_STEPS, :CDP_MODIFIER_BITS
+
+      # A drag that isn't HTML5 (Dragula, jsTree, SortableJS in fallback mode,
+      # jQuery UI) follows the pointer: trusted mousedown on the source,
+      # mousemoves with the button held, mouseup over the target. Lightpanda
+      # hit-tests each CDP mouse event against its layout (exact from 1.0.5;
+      # approximate on the 1.0.4 floor), so the libraries see the element
+      # under the pointer as in Chrome. Several moves, each after `delay`,
+      # get past the libraries' drag thresholds and animation frames.
+      def pointer_drag_to(other, delay, keys)
+        from = viewport_center
+        to = other.viewport_center
+        modifiers = keys.sum { |k| CDP_MODIFIER_BITS.fetch(k, 0) }
+        pointer(:mouseMoved, from)
+        pointer(:mousePressed, from, button: "left", buttons: 1, clickCount: 1)
+        1.upto(POINTER_DRAG_STEPS) do |step|
+          sleep(delay)
+          point = from.zip(to).map { |a, b| a + ((b - a) * step / POINTER_DRAG_STEPS) }
+          pointer(:mouseMoved, point, button: "left", buttons: 1, modifiers: modifiers)
+        end
+        pointer(:mouseReleased, to, button: "left", buttons: 0, clickCount: 1, modifiers: modifiers)
+        driver.browser.wait_for_idle
+        nil
+      end
+
+      def pointer(type, (x, y), **params)
+        driver.browser.page_command("Input.dispatchMouseEvent", type: type.to_s, x: x, y: y, **params)
+      end
 
       def mouse_event_options(keys, button: 0, detail: 1)
         names = Array(keys).map(&:to_s)
@@ -871,12 +906,30 @@ module Capybara
       # (mouse-based / fallback DnD) still steer the check toward the legacy
       # path. Returns true when the drag would need the legacy (coordinate)
       # path: mousedown prevented / never observed, or no draggable ancestor.
+      VIEWPORT_CENTER_JS = <<~JS
+        function() {
+          var r = this.getBoundingClientRect();
+          var x = r.left + r.width / 2, y = r.top + r.height / 2;
+          var win = this.ownerDocument.defaultView, frame;
+          while (win && (frame = (function() { try { return win.frameElement; } catch (e) { return null; } })())) {
+            var fr = frame.getBoundingClientRect();
+            x += fr.left; y += fr.top;
+            win = frame.ownerDocument.defaultView;
+          }
+          return [x, y];
+        }
+      JS
+
       LEGACY_DRAG_CHECK_JS = <<~JS
         function() {
           var doc = this.ownerDocument || document;
           var prevented = null;
           doc.addEventListener('mousedown', function(ev) { prevented = ev.defaultPrevented; }, { once: true });
           this.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+          // Release the probe: a pointer-drag library (jQuery UI) starts
+          // tracking on this mousedown and would follow the next mousemove
+          // from 0,0, moving the element away before the real press lands.
+          this.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
           if (prevented === true || prevented === null) return true;
           var el = this;
           do {
