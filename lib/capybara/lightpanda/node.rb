@@ -155,18 +155,15 @@ module Capybara
       end
 
       def click(keys = [], **options)
-        call(CLICK_JS, mouse_event_options(keys), click_offset(options))
-        driver.browser.wait_for_idle
+        dispatch_click(mouse_event_options(keys), options)
       end
 
       def right_click(keys = [], **options)
-        call(CLICK_JS, mouse_event_options(keys, button: 2), click_offset(options))
-        driver.browser.wait_for_idle
+        dispatch_click(mouse_event_options(keys, button: 2), options)
       end
 
       def double_click(keys = [], **options)
-        call(CLICK_JS, mouse_event_options(keys, detail: 2), click_offset(options))
-        driver.browser.wait_for_idle
+        dispatch_click(mouse_event_options(keys, detail: 2), options)
       end
 
       # A real pointer entering an element fires `mouseover` (bubbling) AND
@@ -422,6 +419,23 @@ module Capybara
           shiftKey: names.include?("shift"), ctrlKey: names.intersect?(%w[control ctrl]),
           altKey: names.include?("alt"), metaKey: names.intersect?(%w[meta command]),
         }
+      end
+
+      # delay: holds the button down that many seconds between press and
+      # release, as Selenium and Cuprite do: a long-press menu or a
+      # press-and-hold confirm button measures it. CLICK_JS then runs in two
+      # phases ("down", then "up"); each finds the same target.
+      def dispatch_click(mouse, options)
+        offset = click_offset(options)
+        delay = options[:delay].to_f
+        if delay.positive?
+          call(CLICK_JS, mouse, offset, "down")
+          sleep(delay)
+          call(CLICK_JS, mouse, offset, "up")
+        else
+          call(CLICK_JS, mouse, offset, nil)
+        end
+        driver.browser.wait_for_idle
       end
 
       # Capybara passes x:/y: together (it raises on one alone). They are
@@ -702,7 +716,7 @@ module Capybara
       # 6167 as duplicate `turbo:submit-start` events; the first request
       # gets aborted by the second and Turbo never renders the response.
       CLICK_JS = <<~JS
-        function(mouseOptions, offset) {
+        function(mouseOptions, offset, phase) {
           var EventCtor = (typeof MouseEvent !== 'undefined') ? MouseEvent : Event;
           // Pointer position, from the clicked element's own rect (in its own
           // document's viewport, so a frame's element gets frame coordinates).
@@ -775,23 +789,27 @@ module Capybara
           // browser but never the click, so the click below is dispatched
           // unconditionally.
           var held = { ...mouseOptions, buttons: mouseOptions.button === 2 ? 2 : 1 };
-          var pressed = hit.dispatchEvent(new EventCtor('mousedown', held));
-          // mousedown's default action moves focus. Ours is untrusted, so the
-          // browser won't do it (and since upstream #3702 its click handling
-          // doesn't either): focus what the press landed on, or blur the
-          // current field when it landed on nothing focusable — Chrome's
-          // behavior, and what `click` then `page.send_keys` relies on.
-          if (pressed && window._lightpanda) {
-            var doc = hit.ownerDocument;
-            var focusTarget = _lightpanda.pointerFocusTarget(hit);
-            if (focusTarget) {
-              if (doc.activeElement !== focusTarget) focusTarget.focus();
-            } else if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.blur) {
-              doc.activeElement.blur();
+          if (phase !== 'up') {
+            var pressed = hit.dispatchEvent(new EventCtor('mousedown', held));
+            // mousedown's default action moves focus. Ours is untrusted, so the
+            // browser won't do it (and since upstream #3702 its click handling
+            // doesn't either): focus what the press landed on, or blur the
+            // current field when it landed on nothing focusable — Chrome's
+            // behavior, and what `click` then `page.send_keys` relies on.
+            if (pressed && window._lightpanda) {
+              var doc = hit.ownerDocument;
+              var focusTarget = _lightpanda.pointerFocusTarget(hit);
+              if (focusTarget) {
+                if (doc.activeElement !== focusTarget) focusTarget.focus();
+              } else if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.blur) {
+                doc.activeElement.blur();
+              }
             }
+            // Chrome opens the context menu on press, before the release.
+            if (mouseOptions.button === 2) hit.dispatchEvent(new EventCtor('contextmenu', { ...held, detail: 0 }));
           }
+          if (phase === 'down') return;
           if (mouseOptions.button === 2) {
-            hit.dispatchEvent(new EventCtor('contextmenu', { ...held, detail: 0 }));
             hit.dispatchEvent(new EventCtor('mouseup', mouseOptions));
             return;
           }
