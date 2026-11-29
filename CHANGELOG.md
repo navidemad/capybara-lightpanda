@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.22.1] - 2026-11-29
+
+### Fixed
+
+- **`bundle exec capybara-lightpanda report` downloads the browser before your tests start.** A suite that blocks HTTP with WebMock or VCR can now run it the first time. Before, the download happened inside the test process and was blocked.
+
 ## [0.22.0] - 2026-11-29
 
 ### Added
