@@ -498,8 +498,8 @@ onto a few root causes instead of scattering:
 
 - **No rendering engine** (good_job, 2): one spec compares rendered column
   offsets, another computes text contrast from resolved colors.
-- **No coordinate mouse** (good_job, 2): dragging a range on a chart needs
-  Cuprite's `mouse` API and pointer capture in the browser.
+- **Pointer capture** (good_job, 2): the mouse reaches the chart, but its drag
+  handler needs the browser to implement `setPointerCapture`.
 - **Selenium-only semantics** (Solidus, 1): the spec accepts an alert after it
   opened, with `switch_to.alert`. Lightpanda answers a dialog before the action
   that opens it, so use `accept_alert { … }`.

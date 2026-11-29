@@ -169,7 +169,7 @@ Main only (12588–12610):
 | #4371 | Hit testing | Regression in the floor (1.0.1 OK): an empty block after a positioned element spans the viewport and wins elementFromPoint. Symptom cleared from 12260 by layered hit testing (#4689, verified on 1.0.5); still open, still hits the 1.0.4 floor. |
 | #4298 | Text | innerText line breaks follow the tag, not computed display, so visible_text newlines can differ from Chrome. |
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
-| #4568 | Drag | Pointer capture is absent on nightly 12616. GoodJob's chart calls `setPointerCapture` before installing drag listeners. |
+| #4568 | Drag | Pointer capture is absent on nightly 12616. GoodJob's chart calls `setPointerCapture` before installing drag listeners. Verified 2026-11: CDP delivers the press to the canvas; a local port of #4660 also delivers the captured move and release outside the canvas, matching Chrome. |
 | (wishlist A63) | Drag | scrollIntoView ignores alignment options; HTML5_DRAG_JS centers manually to avoid pushing neighbours offscreen. |
 
 ## CLI details that affect the gem

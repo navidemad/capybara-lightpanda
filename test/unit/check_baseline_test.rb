@@ -29,8 +29,7 @@ describe "real-apps check_baseline.rb" do
   end
 
   diagnosed = report.call(
-    [[drag, "undefined method 'mouse' for Capybara::Lightpanda::Browser. Coordinate mouse input needs " \
-            "rendered layout. Run this example with Cuprite (Chrome).",],
+    [[drag, 'expected "/good_job/performance?chart_range=1h" to match /chart_start=/'],
      [columns, "expected: [] got: [\"header 0,480,2400 vs body 0,480,1440\"]"],]
   )
   unrelated = report.call([[drag, "Capybara::ElementNotFound: Unable to find css \".chart\""]])
