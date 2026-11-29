@@ -79,14 +79,12 @@ decidim-account-js:
     A 2 s sleep before the click gives one item and passes. load_images: true
     does not close the race (3/5 still Ambiguous). Booted locally on 1.0.3
     (2026-11-08). Behind it, "can update avatar" also needs
-    `li progress[value='100']`, set only from xhr.upload progress events,
-    which Lightpanda never fires (webapi/net/XMLHttpRequestUpload.zig at
-    d2f387cae; no upstream issue).
+    `li progress[value='100']`, set from xhr.upload progress events. Upstream
+    #4529 closed #4528 and shipped in 1.0.5. The 2026-11-29 smoke run
+    (46238180671) still hit two Remove buttons before uploading in both specs.
   next_step: >-
-    Gem option to settle the network briefly after visit (bounded, never
-    raising; LP.waitUntil networkalmostidle above 11698), decided against its
-    cost on long-polling pages. Upstream: dispatch upload
-    loadstart/progress/load/loadend from XMLHttpRequest.send.
+    In Decidim, share an in-flight preload for each attachment between page
+    initialization and the modal-open handler, then rerun both avatar specs.
   patterns:
     - 'account_spec\.rb # Account when on the account page update avatar'
 
@@ -111,6 +109,8 @@ campfire-lexxy-composer-state:
     the update commits with one dirty node and no error reaches
     `editor._onError`. The CI message ("no matches", no "with text") hid
     this: the editor exists but its text is empty (the finder-hints gap, #247).
+    Reproduced again on 2026-11-29 with current gem main and nightly 12616,
+    which includes upstream #4833's inline execCommand formatting support.
   next_step: >-
     Break inside Lexical's RangeSelection.insertNodes (and $getRoot().clear()
     / selectEnd()) on Lightpanda with a non-minified Lexxy build, in the
@@ -124,7 +124,10 @@ goodjob-chart-drag:
   confidence: confirmed
   summary: >-
     The chart range helper uses Cuprite's coordinate-based mouse API to drag between ticks.
-    The gem has no equivalent mouse object.
+    The gem has no equivalent mouse object. The chart controller calls
+    setPointerCapture on pointerdown before it installs its drag listeners.
+    That browser API is still missing on nightly 12616 (verified 2026-11-29).
+  reference: "lightpanda-io/browser#4568"
   driver_hint: Run chart drags that use screen coordinates with Cuprite (Chrome).
   patterns:
     - "undefined method 'mouse' for (?:an instance of )?Capybara::Lightpanda::Browser"
@@ -134,6 +137,11 @@ goodjob-chart-rendering:
   summary: >-
     The responsive table assertion compares rendered column offsets. The range controls
     assertion computes text contrast from resolved styles. Both require a rendering browser.
+    On nightly 12616 (verified 2026-11-29), getComputedStyle returned default
+    foreground and background colors for a stylesheet rule with either literal
+    colors or custom properties. Inline literal colors returned the declared colors.
+    Upstream #2836 addressed the inline part of #2733. Stylesheet colors
+    still need upstream support.
   driver_hint: Run rendered alignment and contrast assertions with Cuprite (Chrome).
   patterns:
     - 'Performance Page keeps every performance column aligned[^\n]*\n.*header [\d,]+ vs body [\d,]+'
