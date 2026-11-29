@@ -37,20 +37,6 @@
 # entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
 # goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
-selenium-only-api:
-  confidence: confirmed
-  summary: >-
-    The spec reaches for Selenium's post-hoc switch_to.alert. The gem cannot
-    honour it: Lightpanda arms a dialog response before the action that opens
-    it, so there is nothing to accept afterwards, and the gem raises
-    NotSupportedByDriverError pointing at accept_alert/accept_confirm. Fails by
-    design. Browser issue #2260 records the two-client reproduction on nightly 12616.
-    Solidus's split-shipment spec hits it once the optgroup bug (fixed
-    upstream in #3058) no longer stops the flow earlier.
-  patterns:
-    - "undefined method [`']switch_to"
-    - 'post-hoc switch_to\.alert'
-
 campfire-lexxy-composer-state:
   confidence: confirmed
   summary: >-

@@ -286,6 +286,8 @@ Invariants:
 - A dialog nobody wrapped is reported (warning or `UnhandledModalError`) and gets Lightpanda's default answer, never a stale pre-arm (D4b, fixed).
 - `@modal_messages` and `@modal_armed` are only touched under `@modal_messages_mutex` (they are written on dispatch and read on main). `find_modal` waits on `@modal_arrived` with that mutex, which the wait releases so the handler can queue; every queued dialog broadcasts, and the waiter re-checks the queue on each wake-up (non-matching dialog, spurious wake).
 
+An unarmed plain alert stays in the session queue after JavaScript resumes. Reading its text leaves it available. Selenium-style acceptance or a blockless Capybara `accept_alert` consumes it once. Resetting the session or arming a new response clears old notifications.
+
 ## 11. Network traffic entry and tracker
 
 `network.rb`.

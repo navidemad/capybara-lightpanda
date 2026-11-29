@@ -533,9 +533,7 @@ onto a few root causes instead of scattering:
   offsets, another computes text contrast from resolved colors.
 - **No coordinate mouse** (good_job, 2): dragging a range on a chart needs
   Cuprite's `mouse` API and pointer capture in the browser.
-- **Selenium-only semantics** (Solidus, 1): the spec accepts an alert after it
-  opened, with `switch_to.alert`. Lightpanda answers a dialog before the action
-  that opens it, so use `accept_alert { … }`.
+- The Solidus shipment alert now passes locally. Its recorded text is available through `switch_to.alert.text` after JavaScript resumes, and `.accept` acknowledges it once.
 - **A browser timing bug** (Campfire, 1): a custom element registers too late
   and a saved draft is lost
   ([#4856](https://github.com/lightpanda-io/browser/issues/4856)).

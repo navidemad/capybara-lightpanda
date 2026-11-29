@@ -1,1 +1,0 @@
-./spec/features/admin/orders/shipments_spec.rb # Shipments when split shipment can split item
