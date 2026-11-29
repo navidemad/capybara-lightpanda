@@ -3,13 +3,13 @@
 Repo: https://github.com/rubycdp/cuprite
 Role: **peer Capybara CDP driver** (built on Ferrum). Defines what's *idiomatic* for the Capybara::Driver layer specifically — error mapping, modal handling, JS helpers shipped to the page.
 
-Rules destination: `.claude/rules/ruby-cdp-peers.md` (Cuprite section). That file is the **single source of Cuprite state** — last reviewed release and `main` SHA, open PRs already audited, Adopted / Outstanding / Diverged entries. This file holds only the recon recipe; don't record versions, PR verdicts or adoption status here.
+Rules destination: `.agents/rules/ruby-cdp-peers.md` (Cuprite section). That file is the **single source of Cuprite state** — last reviewed release and `main` SHA, open PRs already audited, Adopted / Outstanding / Diverged entries. This file holds only the recon recipe; don't record versions, PR verdicts or adoption status here.
 
 Cuprite merges in bursts with quiet stretches between. Treat it as a **lower-priority** secondary sync — check it but don't block on it.
 
 ## What to read before reconning
 
-- `.claude/rules/ruby-cdp-peers.md` — Cuprite section: the review baseline to diff from, and what's already adopted, outstanding or diverged
+- `.agents/rules/ruby-cdp-peers.md` — Cuprite section: the review baseline to diff from, and what's already adopted, outstanding or diverged
 - `lib/capybara/lightpanda/driver.rb` — particularly the `invalid_element_errors` list and Capybara error mapping
 - `lib/capybara/lightpanda/javascripts/{attach,banner,predicates,turbo}.js` — the JS bundle (split by concern, linked by `auto_scripts.rb`) injected on every navigation
 - `lib/capybara/lightpanda/cuprite_{driver,page,cookies}.rb` — the Cuprite-compatible surface (`register_cuprite_driver`, `page.command`, name-keyed cookies), which drifts when Cuprite's public API changes

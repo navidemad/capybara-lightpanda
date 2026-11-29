@@ -17,7 +17,7 @@ stay self-contained so the maintainer can run `bash repro.sh` with no reference
 to this skill's directory. Don't `require` paths outside the repro folder.
 
 ```bash
-cp .claude/skills/lightpanda-upstream-pr/references/probe-lib/cdp.js \
+cp .agents/skills/lightpanda-upstream-pr/references/probe-lib/cdp.js \
    /Users/navid/code/upstream/browser/repro/<id>-<slug>/cdp.js
 ```
 

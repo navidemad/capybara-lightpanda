@@ -87,7 +87,7 @@ Run once per cluster. Substitute the slug.
 >   expected output format. Note the elimination table: hypotheses ruled out, one
 >   per row, with the signal that ruled each one out. That table is the artifact,
 >   not the prose around it.
-> - `.claude/skills/lightpanda-upstream-pr/references/upstream-wishlist.md` for
+> - `.agents/skills/lightpanda-upstream-pr/references/upstream-wishlist.md` for
 >   whether a neighbouring entry already covers it
 >
 > **Done when**

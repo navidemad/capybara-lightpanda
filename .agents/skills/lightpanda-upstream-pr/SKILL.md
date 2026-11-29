@@ -1,9 +1,6 @@
 ---
 name: lightpanda-upstream-pr
 description: Drive a single upstream Lightpanda contribution end-to-end — pick one item from this skill's references/upstream-wishlist.md (Section A bug or Section B missing method), verify it's still broken on current nightly, locate the Zig code in /Users/navid/code/upstream/browser, implement the fix with a Zig test, build a self-contained reproducer (Lightpanda + CDP only — never Ruby/Capybara), file a GitHub issue first with mermaid sequence diagrams of broken-vs-expected flow and the runnable repro script, then open a linked PR (`Closes #<issue>`) with mermaid flowcharts of the old-vs-new code path. Always issue first, then PR — never PR alone. Audience for issue/PR is a Zig browser engineer who is NOT familiar with Ruby, Rails, Capybara, RSpec, or Turbo — never use framework names; describe behavior in CDP/HTML-spec terms. Use this skill when the user says "fix A63 upstream", "tackle the next Lightpanda bug", "open a PR for the scrollIntoView bug", "implement B21 upstream", "file an issue and PR for the setTimezoneOverride gap", "send the form.submit fix to lightpanda-io". Do NOT use for gem-side code changes (those edit /Users/navid/code/personal/capybara-lightpanda — different repo) or for general upstream reconnaissance (that's the sync-upstream skill). Section C items (no rendering, no compositor) are out of scope and the skill should refuse them.
-user_invocable: true
-model: opus
-effort: xhigh
 ---
 
 # Lightpanda Upstream PR
@@ -74,7 +71,7 @@ Section A bugs > Section B missing methods, generally — bugs have clearer "wan
 - **Filing the issue or PR without visually verifying the rendering.** After every `gh issue create` and `gh pr create`, navigate to the URL with the Playwright MCP and confirm mermaid diagrams render as graphs (not as `mermaid` code blocks), code fences are intact, `Closes #<n>` is hyperlinked, and the body reads cleanly. See `references/visual-verification.md`. Steps 7c and 8e are mandatory, not optional.
 - **Re-filing an item we already filed.** If `gh pr list` (Step 1b) returns an open PR by us for this item, report status and stop — don't open a duplicate.
 - **Branching off a stale `main`.** Every session that enters `/Users/navid/code/upstream/browser` MUST `git checkout main && git pull origin main` before creating the fix branch — even if the repo "looks fine" or you were on `main` recently. Upstream moves fast; stale-base branches conflict and miss fixes. Step 2 enforces this; never skip it.
-- **Hand-injecting `mise exec --` or `$V8` is not your job.** Zig 0.17.1 is pinned in `~/.config/mise/config.toml` globally, so plain `zig` in any shell (including Claude's non-interactive Bash subshells) resolves to the mise-pinned binary. Never pass `-Dprebuilt_v8_path=…` either: `build.zig` picks up the archive `make download-v8` cached, and an explicit path overrides that tag-keyed lookup. Just write `zig build check` / `zig build test`. See "Local build & test commands" below.
+- **Hand-injecting `mise exec --` or `$V8` is not your job.** Zig 0.17.1 is pinned in `~/.config/mise/config.toml` globally, so plain `zig` in any shell (including non-interactive agent shells) resolves to the mise-pinned binary. Never pass `-Dprebuilt_v8_path=…` either: `build.zig` picks up the archive `make download-v8` cached, and an explicit path overrides that tag-keyed lookup. Just write `zig build check` / `zig build test`. See "Local build & test commands" below.
 - **Running `make build` or `make build-dev` for verification.** Those forces `ReleaseFast` and rebuild the V8 snapshot — slower than what you need. Use `zig build check` / `zig build test` directly.
 
 ### Step 0c: Pivot policy when verification surfaces an adjacent bug
@@ -144,7 +141,7 @@ grep minimum_zig_version /Users/navid/code/upstream/browser/build.zig.zon   # th
 zig version                                                        # must satisfy it
 ```
 
-As of 2026-11-18 `build.zig.zon` says `0.17.0` and the mise pin is `0.17.1` (a newer patch satisfies the minimum). If `zig version` disagrees with `build.zig.zon`, fix the global mise pin (`~/.config/mise/config.toml`) to match the repo and restart Claude Code so the PATH snapshot regenerates — then update the numbers in this skill. If `zig` resolves to something outside `~/.local/share/mise/installs/zig/` (e.g. a Homebrew install), mise isn't reaching this shell's PATH. If `zig` isn't installed at all, `mise install zig@<version> zls@<version>` from anywhere does it.
+As of 2026-11-18 `build.zig.zon` says `0.17.0` and the mise pin is `0.17.1` (a newer patch satisfies the minimum). If `zig version` disagrees with `build.zig.zon`, fix the global mise pin (`~/.config/mise/config.toml`) to match the repo and restart the agent session so the PATH snapshot regenerates — then update the numbers in this skill. If `zig` resolves to something outside `~/.local/share/mise/installs/zig/` (e.g. a Homebrew install), mise isn't reaching this shell's PATH. If `zig` isn't installed at all, `mise install zig@<version> zls@<version>` from anywhere does it.
 
 Performance notes:
 
@@ -250,7 +247,7 @@ Sanity-check the Zig toolchain. The repo's `build.zig.zon` declares `minimum_zig
 zig version   # MUST satisfy build.zig.zon's minimum_zig_version (0.17.x) — see "Local build & test commands" if not
 ```
 
-If it prints anything else, restart Claude Code so the snapshot picks up the global mise pin. Building with the wrong Zig produces stdlib errors that look like real bugs and burn debugging time.
+If it prints anything else, restart the agent session so the snapshot picks up the global mise pin. Building with the wrong Zig produces stdlib errors that look like real bugs and burn debugging time.
 
 ## Step 3: Locate the Zig code
 

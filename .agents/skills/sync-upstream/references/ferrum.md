@@ -3,11 +3,11 @@
 Repo: https://github.com/rubycdp/ferrum
 Role: **peer Ruby CDP client** — defines what's _idiomatic_ for a Ruby gem talking to CDP. Findings here surface adoption candidates: error vocabulary, retry helpers, frame/runtime split, JS bundle organization.
 
-Rules destination: `.claude/rules/ruby-cdp-peers.md` (Ferrum section). That file is the **single source of Ferrum state** — last reviewed release and `main` SHA, open PRs already audited, Adopted / Outstanding / Diverged entries. This file holds only the recon recipe; don't record versions, PR verdicts or adoption status here.
+Rules destination: `.agents/rules/ruby-cdp-peers.md` (Ferrum section). That file is the **single source of Ferrum state** — last reviewed release and `main` SHA, open PRs already audited, Adopted / Outstanding / Diverged entries. This file holds only the recon recipe; don't record versions, PR verdicts or adoption status here.
 
 ## What to read before reconning
 
-- `.claude/rules/ruby-cdp-peers.md` — Ferrum section: the review baseline (release + SHA) to diff from, and what's already adopted, outstanding or diverged
+- `.agents/rules/ruby-cdp-peers.md` — Ferrum section: the review baseline (release + SHA) to diff from, and what's already adopted, outstanding or diverged
 - `lib/capybara/lightpanda/` — particularly `node.rb`, `browser.rb` + `browser/runtime.rb`, `cookies.rb`, `errors.rb`, `utils/{event,attempt}.rb`, `client.rb` + `client/`. These are the surfaces where Ferrum's design directly competes with ours.
 
 ### Rules file empty? Discover existing adoptions before reconning

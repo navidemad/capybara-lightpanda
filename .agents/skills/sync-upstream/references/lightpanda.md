@@ -3,11 +3,11 @@
 Repo: https://github.com/lightpanda-io/browser
 Role: **backend** — defines what's *possible*. Browser bugs, CDP availability, navigation behavior. Findings here unlock workaround removal or surface new risks.
 
-Rules destination: `.claude/rules/lightpanda-io.md`
+Rules destination: `.agents/rules/lightpanda-io.md`
 
 ## What to read before reconning
 
-- `.claude/rules/lightpanda-io.md` — current understanding (CDP methods used, known bugs, tracked issues)
+- `.agents/rules/lightpanda-io.md` — current understanding (CDP methods used, known bugs, tracked issues)
 - `lib/capybara/lightpanda/browser.rb` (frames via `Browser#frame_stack`) and its modules under `browser/`, `node.rb`, `cookies.rb` — implementations whose workarounds depend on Lightpanda quirks
 
 ## Recon commands
