@@ -154,18 +154,18 @@ module Capybara
         styles.to_h { |style| [style, call(GET_STYLE_JS, style)] }
       end
 
-      def click(keys = [], **_options)
-        call(CLICK_JS, mouse_event_options(keys))
+      def click(keys = [], **options)
+        call(CLICK_JS, mouse_event_options(keys), click_offset(options))
         driver.browser.wait_for_idle
       end
 
-      def right_click(keys = [], **_options)
-        call(CLICK_JS, mouse_event_options(keys, button: 2))
+      def right_click(keys = [], **options)
+        call(CLICK_JS, mouse_event_options(keys, button: 2), click_offset(options))
         driver.browser.wait_for_idle
       end
 
-      def double_click(keys = [], **_options)
-        call(CLICK_JS, mouse_event_options(keys, detail: 2))
+      def double_click(keys = [], **options)
+        call(CLICK_JS, mouse_event_options(keys, detail: 2), click_offset(options))
         driver.browser.wait_for_idle
       end
 
@@ -459,6 +459,18 @@ module Capybara
         }
       end
 
+      # Capybara passes x:/y: together (it raises on one alone). They are
+      # measured from the element's center when Capybara.w3c_click_offset is
+      # on, from its top-left corner when off; without them the pointer is at
+      # the center. CLICK_JS turns this into clientX/clientY from the
+      # element's rect, so a handler reading the pointer position sees where
+      # Chrome would have clicked.
+      def click_offset(options)
+        return nil if options[:x].nil? || options[:y].nil?
+
+        { x: options[:x], y: options[:y], w3c: driver.session_options.w3c_click_offset }
+      end
+
       def find_hinted(method, selector, hints)
         driver.browser.find_within_hinted(@remote_object_id, method, selector, self.class.hint_spec(**hints))
               .map { |oid, cache| self.class.new(driver, oid, cache, frame_scoped: @frame_scoped) }
@@ -707,14 +719,30 @@ module Capybara
       # 6167 as duplicate `turbo:submit-start` events; the first request
       # gets aborted by the second and Turbo never renders the response.
       CLICK_JS = <<~JS
-        function(mouseOptions) {
+        function(mouseOptions, offset) {
           var EventCtor = (typeof MouseEvent !== 'undefined') ? MouseEvent : Event;
-          // Emulate coordinate hit-testing without a layout engine. In a real
+          // Pointer position, from the clicked element's own rect (in its own
+          // document's viewport, so a frame's element gets frame coordinates).
+          // The center by default, as a real pointer click; with an offset,
+          // from the center (W3C) or the top-left corner. The target is not
+          // re-hit-tested: an offset outside the element still targets it.
+          var rect = this.getBoundingClientRect();
+          var px, py;
+          if (offset && !offset.w3c) {
+            px = rect.left + offset.x;
+            py = rect.top + offset.y;
+          } else {
+            px = rect.left + rect.width / 2 + (offset ? offset.x : 0);
+            py = rect.top + rect.height / 2 + (offset ? offset.y : 0);
+          }
+          mouseOptions = { ...mouseOptions, clientX: px, clientY: py, screenX: px, screenY: py };
+          // Emulate coordinate hit-testing without trusting layout. In a real
           // browser a pointer click on a container lands on its frontmost
           // descendant: THAT element is the event target, and the sequence
           // bubbles UP from there (so the container's own handlers still fire).
-          // Lightpanda has no geometry — every rect is a hardcoded ~5x5, so
-          // document.elementFromPoint(center) just returns the container — so
+          // Lightpanda's geometry is approximate (5px stacked boxes on the
+          // 1.0.4 floor), so document.elementFromPoint(center) can't be relied
+          // on to find that descendant — so
           // when `this` is a plain non-interactive wrapper we walk DOWN to the
           // first visible child, repeatedly, stopping at the first element that
           // is itself interactive or carries a click handler (onclick /

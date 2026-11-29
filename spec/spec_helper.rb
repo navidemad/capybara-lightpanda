@@ -68,15 +68,11 @@ RSpec.configure do |config|
     # a `requires:` flag we can pass through `capybara_skip`. Each entry maps
     # to a documented Lightpanda CDP gap in `.claude/rules/lightpanda-io.md`.
     browser_limitation_patterns = [
-      # Coordinate and delay options require pointer behavior beyond synthetic DOM events.
-      /node #click should allow to adjust the click offset/,
+      # CLICK_JS never hit-tests, so a covered element is clicked anyway
+      # rather than raising for Capybara to retry.
       /node #click should not retry clicking when wait is disabled/,
-      /node #click offset/,
+      # The delay option requires pointer behavior beyond synthetic DOM events.
       /node #click delay/,
-      /node #double_click should allow to adjust the offset/,
-      /node #double_click offset/,
-      /node #right_click should allow to adjust the offset/,
-      /node #right_click offset/,
       /node #right_click delay/,
       # Computed style. Narrowed 2026-07-24 (AUDIT_SKIPS run against nightly
       # 8285): getComputedStyle now resolves cascade-aware display/visibility,
