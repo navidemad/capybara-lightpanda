@@ -64,12 +64,15 @@ module Capybara
       # registration keeps the tab (Driver#keep_cell_tabs?).
       def visible_text
         blanks, line_break = driver.keep_cell_tabs? ? TAB_KEEPING_BLANKS : BLANKS
-        call(VISIBLE_TEXT_JS).to_s
-                             .gsub(/\A[[:space:]&&[^\u00A0]]+/, "")
-                             .gsub(/[[:space:]&&[^\u00A0]]+\z/, "")
-                             .gsub(blanks, " ")
-                             .gsub(line_break, "\n")
-                             .tr("\u00A0", " ")
+        text = call(VISIBLE_TEXT_JS, driver.webdriver_text?)
+        return call(WEBDRIVER_TEXT_JS) if text == false
+
+        text.to_s
+            .gsub(/\A[[:space:]&&[^\u00A0]]+/, "")
+            .gsub(/[[:space:]&&[^\u00A0]]+\z/, "")
+            .gsub(blanks, " ")
+            .gsub(line_break, "\n")
+            .tr("\u00A0", " ")
       end
 
       # [run of blanks, line break with the blanks around it]
@@ -1171,7 +1174,31 @@ module Capybara
 
       VISIBLE_JS = "function() { return _lightpanda.isVisible(this); }"
 
-      VISIBLE_TEXT_JS = "function() { return _lightpanda.visibleText(this); }"
+      VISIBLE_TEXT_JS = <<~JS
+        function(webdriver) {
+          if (webdriver && _lightpanda.hasTextareaText(this)) return false;
+          return _lightpanda.visibleText(this);
+        }
+      JS
+      # Send the atom only when a visible textarea contributes its child text.
+      # Resolve the atom's global references in the element's document.
+      WEBDRIVER_TEXT_JS = <<~JS.freeze
+        function() {
+          const document = this.ownerDocument, window = document.defaultView;
+          // Some builds expose an empty computed white-space value. Use the
+          // inherited value or the HTML default before the atom folds text.
+          function defaultWhiteSpace(element) {
+            for (let el = element; el; el = el.parentElement) {
+              const value = window.getComputedStyle(el).getPropertyValue("white-space");
+              if (value) return value;
+              if (el.localName === "textarea") return "pre-wrap";
+              if (el.localName === "pre" || el.localName === "listing" || el.localName === "xmp") return "pre";
+            }
+            return "normal";
+          }
+          return (#{File.read(File.expand_path('vendor/selenium-atoms/get_text.js', __dir__))})(this);
+        }
+      JS
 
       # Capybara supplies its own getAttribute atom to the Selenium bridge.
       WEBDRIVER_ATTRIBUTE_JS = <<~JS
@@ -1520,7 +1547,7 @@ module Capybara
       # Internal wire format, not API — aligned with browser.rb's convention
       # of private_constant for its JS snippets.
       private_constant :CLICK_JS, :TRIGGER_JS, :DROP_JS, :CREATE_DROP_INPUT_JS, :SHADOW_ROOT_JS, :VISIBLE_JS,
-                       :VISIBLE_TEXT_JS,
+                       :VISIBLE_TEXT_JS, :WEBDRIVER_TEXT_JS,
                        :WEBDRIVER_ATTRIBUTE_JS, :PROPERTY_OR_ATTRIBUTE_JS, :GET_VALUE_JS, :SET_VALUE_JS,
                        :IMPLICIT_SUBMIT_JS, :SELECT_OPTION_JS, :UNSELECT_OPTION_JS,
                        :SET_CHECKBOX_JS, :EDITABLE_HOST_JS, :DISABLED_JS, :GET_STYLE_JS,
