@@ -136,6 +136,12 @@ module Capybara
             @acknowledge.call
             nil
           end
+
+          # A plain alert() has one button and JavaScript has already resumed,
+          # so Selenium's dismiss can only acknowledge it, as accept does.
+          # Suites closing an alert with switch_to.alert.dismiss raised
+          # NoMethodError.
+          alias dismiss accept
         end
 
         private

@@ -147,6 +147,16 @@ describe "Capybara::Lightpanda selenium compatibility" do
       assert_raises(Capybara::ModalNotFound) { browser.switch_to.alert }
     end
 
+    it "acknowledges an alert closed with dismiss, as with accept" do
+      session.visit("/lightpanda/form_test")
+      session.execute_script("alert('closing')")
+      alert = browser.switch_to.alert
+      assert_equal "closing", alert.text
+      assert_nil alert.dismiss
+      assert_raises(Capybara::ModalNotFound) { alert.dismiss }
+      assert_raises(Capybara::ModalNotFound) { browser.switch_to.alert }
+    end
+
     it "keeps repeated notifications distinct and pre-armed alerts out of the queue" do
       session.visit("/lightpanda/form_test")
       session.accept_alert { session.execute_script("alert('wrapped')") }
