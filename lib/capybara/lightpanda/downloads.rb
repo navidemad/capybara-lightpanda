@@ -38,6 +38,7 @@ module Capybara
         @destination_unknown = false
         @mutex = Mutex.new
         @configuration_mutex = Mutex.new
+        @name_by_guid = false # allowAndName: the file on disk is named by its guid
         @pending = {}  # guid => absolute path when the download began
         @files = []    # absolute paths of completed downloads, in order
         @started = 0   # monotonic count of downloads begun this session
@@ -59,20 +60,28 @@ module Capybara
 
       # Ferrum's `downloads.set_behavior(save_path:, behavior: :allow)`, which
       # Cuprite suites call in setup to pick the download directory. `:allow`
-      # (re)points downloads at `save_path`; `:deny` and `:default` turn them
-      # off. Files already recorded stay listed. Lasts until the next
-      # `reset!`, which goes back to the configured `save_path`, so call it
-      # per test as those suites do.
-      BEHAVIORS = { allow: "allow", deny: "deny", default: "default" }.freeze
+      # (re)points downloads at `save_path`; `:allow_and_name` does too but
+      # stores each file under its download guid, so two downloads with one
+      # suggested name don't overwrite each other; `:deny` and `:default` turn
+      # them off and, as in Ferrum 0.22, need no `save_path`. Files already
+      # recorded stay listed. Lasts until the next `reset!`, which goes back to
+      # the configured `save_path`, so call it per test as those suites do.
+      BEHAVIORS = { allow: "allow", allow_and_name: "allowAndName", deny: "deny", default: "default" }.freeze
+      SAVING_BEHAVIORS = %w[allow allowAndName].freeze
 
-      def set_behavior(save_path:, behavior: :allow)
+      def set_behavior(save_path: nil, behavior: :allow)
         wire = BEHAVIORS.fetch(behavior.to_sym) do
-          raise ArgumentError, "unknown download behavior #{behavior.inspect} (use :allow, :deny or :default)"
+          raise ArgumentError, "unknown download behavior #{behavior.inspect} " \
+                               "(use #{BEHAVIORS.keys.map(&:inspect).join(', ')})"
         end
-        @configuration_mutex.synchronize do
-          return allow_downloads(save_path) if wire == "allow" && !save_path.to_s.empty?
+        if SAVING_BEHAVIORS.include?(wire) && save_path.to_s.empty?
+          raise ArgumentError, "behavior #{behavior.inspect} needs a save_path to write the files to"
+        end
 
-          disable_downloads(wire == "allow" ? "deny" : wire)
+        @configuration_mutex.synchronize do
+          next disable_downloads(wire) unless SAVING_BEHAVIORS.include?(wire)
+
+          allow_downloads(save_path, behavior: wire)
         end
       end
 
@@ -182,6 +191,7 @@ module Capybara
           @enabled = false
           @mutex.synchronize do
             @path = nil
+            @name_by_guid = false
             @destination_unknown = false
           end
         end
@@ -195,6 +205,7 @@ module Capybara
         @enabled = false
         @mutex.synchronize do
           @path = nil
+          @name_by_guid = false
           @destination_unknown = false
           @pending.clear
         end
@@ -204,14 +215,20 @@ module Capybara
         raise
       end
 
-      def allow_downloads(save_path, prepare_directory: true)
+      def allow_downloads(save_path, prepare_directory: true, behavior: "allow")
         destination = File.expand_path(save_path.to_s)
         FileUtils.mkdir_p(destination) if prepare_directory
         subscribe unless @enabled
         begin
-          params = { behavior: "allow", downloadPath: destination, eventsEnabled: true }
-          browser.client.command("Browser.setDownloadBehavior", params,
-                                 on_success: -> { @mutex.synchronize { @path = destination } })
+          params = { behavior: behavior, downloadPath: destination, eventsEnabled: true }
+          name_by_guid = behavior == "allowAndName"
+          applied = lambda do
+            @mutex.synchronize do
+              @path = destination
+              @name_by_guid = name_by_guid
+            end
+          end
+          browser.client.command("Browser.setDownloadBehavior", params, on_success: applied)
         rescue TimeoutError
           invalidate_destination
           raise
@@ -248,8 +265,9 @@ module Capybara
       end
 
       # downloadWillBegin carries {guid, url, suggestedFilename}. behavior
-      # "allow" writes the file under the (path-stripped) suggested name, so
-      # record the directory here in case the next download uses another one.
+      # "allow" writes the file under the (path-stripped) suggested name,
+      # "allowAndName" under the guid, so record the directory and name here
+      # in case the next download uses another setting.
       def build_will_handler
         lambda do |params|
           guid = params["guid"]
@@ -259,7 +277,7 @@ module Capybara
           @mutex.synchronize do
             next unless @path
 
-            @pending[guid] = File.join(@path, name)
+            @pending[guid] = File.join(@path, @name_by_guid ? guid : name)
             @started += 1
           end
         end

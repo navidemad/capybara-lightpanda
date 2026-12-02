@@ -351,7 +351,9 @@ page.driver.downloads                        # => ["/…/tmp/downloads/export.cs
 
 Coming from Cuprite (0.20.0 or newer), `page.driver.browser.downloads.set_behavior(save_path: dir)`
 works as it does there: it sends later downloads to `dir` until the next
-`reset!` (`behavior: :deny` turns them off). `page.driver.resize(width, height)`
+`reset!`. `behavior: :allow_and_name` names each file by its download id, so two
+files with the same name don't overwrite each other. `behavior: :deny` turns
+downloads off and, as in Ferrum 0.22, needs no `save_path`. `page.driver.resize(width, height)`
 is accepted too, and is the same call as `current_window.resize_to`.
 
 ### Network inspection
