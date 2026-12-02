@@ -251,7 +251,9 @@ also forgets the page's response until the next visit. The older `network.clear(
 
 For downloads, set `save_path:` on the driver or configure `Capybara.save_path`, then use
 `page.driver.browser.downloads.wait { click_link("Download report") }`. The block runs once.
-Lightpanda’s `downloads.files` returns absolute paths. Existing click-then-wait calls still work.
+`downloads.files` and `await_download` return Ferrum 0.22 `Download` objects (`path`, `suggested_filename`,
+`url`, `state`, `completed?`, `total_bytes`). Each is also the file's absolute path as a String,
+so code that compares or reads the paths keeps working. Existing click-then-wait calls still work.
 
 Run the shared compatibility examples with `bundle exec ruby test/compatibility/cuprite_contract.rb`.
 Run them again with `CONTRACT_DRIVER=cuprite` for the Chrome reference. Set `CHROME_BIN` or

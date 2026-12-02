@@ -38,6 +38,20 @@ describe "Capybara::Lightpanda downloads" do
     assert_includes session.driver.downloads, downloaded_file
   end
 
+  # Ferrum 0.22 returns Download objects from await_download; a suite written
+  # for it reads their metadata, one written for 0.21 the path.
+  it "returns a Download describing the finished file" do
+    download = session.driver.browser.downloads.await_download { session.click_link("Download report") }
+
+    assert_equal downloaded_file, download
+    assert_equal downloaded_file, download.path
+    assert_equal "report.csv", download.suggested_filename
+    assert download.url.end_with?("/lightpanda/report.csv"), download.url
+    assert download.completed?
+    assert_equal File.size(downloaded_file), download.total_bytes
+    assert_includes File.read(download), "lightpanda,100"
+  end
+
   describe "native anchor downloads" do
     it "downloads data without navigating and runs each click handler exactly once" do
       session.execute_script(<<~JS)
