@@ -79,6 +79,11 @@ module Capybara
             response = page_command("Runtime.evaluate", expression: expression, returnByValue: false,
                                                         awaitPromise: false, replMode: true)
             raise_on_js_error!("execute", expression, response)
+            # The completion value is discarded, but an object one comes back
+            # as a handle that pins it in V8 until navigation. Not by value:
+            # a node or cyclic completion value would make that fail.
+            result_oid = response.dig("result", "objectId")
+            release_object(result_oid) if result_oid
             return nil
           end
 

@@ -6,7 +6,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 https://github.com/rubycdp/ferrum — reviewed 2026-12-02; release v0.22.0 (2026-12-01, `0404002cfd`), main `734a14e490` (1.0-dev: #760 removes `:extensions`/`add_extension`, `network.clear` and `browser.reset`; #761/#762 docs). No open PRs.
 
-0.22 audited. Immune by design: per-context download behavior (#753: `downloads.rb#allow_downloads` sends `Browser.setDownloadBehavior` on the connection, one page per context, re-armed after reset), disconnect when close raises (#754: `browser.rb#quit` tears down in `ensure`s and never sends `Browser.close`), immediate NoExecutionContextError for a gone frame (#758: `with_default_context_wait` is bounded, `runtime.rb#call_in_frame` raises at once, a dead connection releases pending commands). Released result handles (#757) and stale-node mapping (#755) → Adopted/Diverged. N/A: #746 handle API, #747 viewport module, #752, `window_bounds`, `context`/`page.downloads`, detached-target callbacks (#750). The 0.22 names a migrating suite calls are under Cuprite.
+0.22 audited. Immune by design: per-context download behavior (#753: `downloads.rb#allow_downloads` sends `Browser.setDownloadBehavior` on the connection, one page per context, re-armed after reset), disconnect when close raises (#754: `browser.rb#quit` tears down in `ensure`s and never sends `Browser.close`), immediate NoExecutionContextError for a gone frame (#758: `with_default_context_wait` is bounded, `runtime.rb#call_in_frame` raises at once, a dead connection releases pending commands). Released result handles (#757) → Adopted, stale-node mapping (#755) → Diverged. N/A: #746 handle API, #747 viewport module, #752, `window_bounds`, `context`/`page.downloads`, detached-target callbacks (#750). The 0.22 names a migrating suite calls are under Cuprite.
 
 ### Adopted
 
@@ -26,7 +26,7 @@ https://github.com/rubycdp/ferrum — reviewed 2026-12-02; release v0.22.0 (2026
 - Ferrum #730 newline as Enter ↔ `keyboard.rb#char_definition`: a typed `"\n"` is the Enter key, so `send_keys("query\n")` runs Enter handlers and submits the form, as with chromedriver.
 - `ferrum/frame/runtime.rb` ↔ `browser/runtime.rb`: evaluate awaits promises, execute discards values, evaluate_async supplies Capybara's callback. Ferrum's named-argument API differs; keep Capybara positional arguments here.
 - `ferrum/downloads.rb` ↔ `downloads.rb`: browser-level events and blocking wait; ours needs begin-grace because click may return before downloadWillBegin is processed. The block form (`wait { click }`) records the baseline before yielding and gives the download the full timeout to start. Ferrum 0.22 returns `Ferrum::Download` objects (#751), makes `save_path` optional and adds `:allow_and_name` (#753), and drops `downloads.wait`; ours returns paths and keeps `wait` (see Cuprite → Outstanding).
-- Ferrum #757 release returned objects ↔ `browser/runtime.rb#unwrap_call_result`/`#serialize_remote_object`/`#serialize_remote_array`: every non-node result handle is released, except `Runtime#execute`'s no-args, no-frame path (Outstanding).
+- Ferrum #757 release returned objects ↔ `browser/runtime.rb#unwrap_call_result`/`#serialize_remote_object`/`#serialize_remote_array`, `#execute`: every non-node result handle is released, including the completion value `execute` discards (`execute_script_release_test.rb`).
 - Ferrum Process::Output ↔ `process.rb#output`, `browser/navigation.rb#crash_output`: retain bounded startup/runtime output for crash diagnosis.
 - Ferrum WebSocket#force_close ↔ `client/web_socket.rb#close_socket`: release the socket even when the connection is already dead.
 - Ferrum bounded write ↔ `client/web_socket.rb#write`: nonblocking send with a no-progress timeout; a stalled browser must not freeze caller and close under the driver mutex.
@@ -48,7 +48,6 @@ https://github.com/rubycdp/ferrum — reviewed 2026-12-02; release v0.22.0 (2026
 ### Outstanding adoption candidates
 
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
-- **[tiny]** Ferrum #757 ↔ `browser/runtime.rb#execute`: the no-args, no-frame path evaluates with `returnByValue: false` and drops the result, so `execute_script("window.store = {…}")` keeps a handle until navigation; release `result.objectId` (found by reading, not measured).
 
 ### Diverged on purpose
 
