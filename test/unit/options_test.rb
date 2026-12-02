@@ -164,4 +164,62 @@ describe Capybara::Lightpanda::Options do
       assert_equal false, restored.ws_url?
     end
   end
+
+  # Ferrum/Cuprite 0.22's init_scripts, and the 0.21 `extensions:` name.
+  describe "init_scripts" do
+    let(:dir) { Dir.mktmpdir }
+    let(:path) { File.join(dir, "stub.js").tap { |p| File.write(p, "window.fromFile = 1;") } }
+
+    after { FileUtils.rm_rf(dir) }
+
+    it "defaults to none" do
+      options = Capybara::Lightpanda::Options.new
+      assert_empty options.init_scripts
+      assert_empty options.init_script_sources
+    end
+
+    it "reads files and inline sources in order, extensions first" do
+      options = Capybara::Lightpanda::Options.new(
+        extensions: [{ source: "legacy();" }],
+        init_scripts: [path, { source: "inline();" }]
+      )
+      assert_equal ["legacy();", "window.fromFile = 1;", "inline();"], options.init_script_sources
+    end
+
+    # Read in Options#initialize, which runs before Browser spawns Lightpanda:
+    # a typo must not leave a browser process behind.
+    it "fails on a missing file before anything starts" do
+      assert_raises(Errno::ENOENT) do
+        Capybara::Lightpanda::Options.new(init_scripts: [File.join(dir, "missing.js")])
+      end
+    end
+
+    it "accepts a single script without an array" do
+      options = Capybara::Lightpanda::Options.new(init_scripts: { source: "one();" })
+      assert_equal ["one();"], options.init_script_sources
+    end
+
+    it "rejects an entry that is neither a path nor a source" do
+      [{ src: "x" }, { source: 1 }, 42].each do |entry|
+        error = assert_raises(ArgumentError) { Capybara::Lightpanda::Options.new(init_scripts: [entry]) }
+        assert_includes error.message, entry.inspect
+      end
+    end
+
+    # The :lightpanda registration builds each driver from
+    # `Capybara::Lightpanda.options.to_h`, so a configured list must survive it.
+    it "round-trips through to_h, and configure's writer reads the files" do
+      global = Capybara::Lightpanda::Options.new
+      global.init_scripts = [path]
+      restored = Capybara::Lightpanda::Options.new(global.to_h)
+      assert_equal ["window.fromFile = 1;"], restored.init_script_sources
+    end
+
+    it "appends an added script and returns its source" do
+      options = Capybara::Lightpanda::Options.new(init_scripts: [path])
+      assert_equal "added();", options.add_init_script(source: "added();")
+      assert_equal ["window.fromFile = 1;", "added();"], options.init_script_sources
+      assert_equal 2, options.init_scripts.size
+    end
+  end
 end

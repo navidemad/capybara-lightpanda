@@ -317,6 +317,21 @@ class TestApp
     HTML
   end
 
+  # Records, from the page's own first script, whether init scripts ran
+  # before it. A script that ran later would leave "undefined".
+  get "/lightpanda/init_script_probe" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Init script probe</title>
+          <script>window.seenByPage = String(window.initValue) + "/" + String(window.initOrder);</script>
+        </head>
+        <body><p id="seen"></p><script>document.getElementById("seen").textContent = window.seenByPage;</script></body>
+      </html>
+    HTML
+  end
+
   get "/lightpanda/frame_content" do
     <<~HTML
       <!DOCTYPE html>

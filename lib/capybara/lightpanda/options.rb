@@ -61,9 +61,15 @@ module Capybara
       # zone is set through the TZ variable of the browser process alone: the
       # test process and the app it boots keep their own. It is per process,
       # not per test, and has no effect with ws_url (the gem spawns nothing).
+      # init_scripts: JavaScript run in every document, iframes included,
+      # before the page's own scripts (Ferrum/Cuprite 0.22's option, the
+      # former `extensions:`, still accepted and run first). Each entry is a
+      # file path or `{ source: "..." }`. Files are read here, before a
+      # process is spawned, so a wrong path fails fast.
       attr_accessor :host, :port, :timeout, :handshake_timeout, :process_timeout,
                     :window_size, :browser_path, :headless, :logger, :save_path,
                     :raise_on_unhandled_modal, :load_images, :timezone
+      attr_reader :init_scripts, :init_script_sources
       attr_writer :ws_url
 
       def initialize(options = {})
@@ -79,6 +85,7 @@ module Capybara
         @raise_on_unhandled_modal = options.fetch(:raise_on_unhandled_modal, false)
         @load_images = options.fetch(:load_images, false)
         @timezone = validate_timezone(options[:timezone])
+        self.init_scripts = options.values_at(:extensions, :init_scripts)
         @ws_url = options[:ws_url]
         @logger = parse_logger(options[:logger])
       end
@@ -89,6 +96,21 @@ module Capybara
 
       def ws_url?
         !@ws_url.nil?
+      end
+
+      def init_scripts=(scripts)
+        scripts = [scripts].flatten.compact
+        @init_script_sources = scripts.map { |script| read_init_script(script) }.freeze
+        @init_scripts = scripts.freeze
+      end
+
+      # Returns the script's source, for the caller to register on a page
+      # that already exists.
+      def add_init_script(script)
+        source = read_init_script(script)
+        @init_scripts = [*@init_scripts, script].freeze
+        @init_script_sources = [*@init_script_sources, source].freeze
+        source
       end
 
       def to_h
@@ -106,6 +128,7 @@ module Capybara
           raise_on_unhandled_modal: raise_on_unhandled_modal,
           load_images: load_images,
           timezone: timezone,
+          init_scripts: init_scripts,
         }
         h[:ws_url] = @ws_url if @ws_url
         h
@@ -129,6 +152,19 @@ module Capybara
         return zone if zone.nil? || (zone.is_a?(String) && !zone.empty?)
 
         raise ArgumentError, "timezone must be an IANA zone name such as \"America/New_York\", got #{zone.inspect}"
+      end
+
+      def read_init_script(script)
+        case script
+        when String then File.read(script)
+        when Hash
+          source = script[:source]
+          return source if source.is_a?(String)
+
+          raise ArgumentError, "init script needs a String :source, got #{script.inspect}"
+        else
+          raise ArgumentError, "init script must be a file path or { source: \"...\" }, got #{script.inspect}"
+        end
       end
 
       def parse_logger(logger)
