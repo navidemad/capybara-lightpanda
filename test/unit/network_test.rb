@@ -411,6 +411,46 @@ describe Capybara::Lightpanda::Network do
       assert_equal "text/html", network.last_navigation_response[:headers]["content-type"]
     end
 
+    # Ferrum 0.22 replaced clear(:traffic)/clear(:cache) with these names
+    # (rubycdp/ferrum#749/#759), and a suite written for it calls them. Its
+    # clear_traffic forgets the main frame's response with the traffic, so
+    # `status` reads nil until the next navigation: a suite asserting that
+    # after clearing must see the same here. clear(:traffic) keeps the 0.21
+    # behaviour, which older suites (and cuprite_contract.rb) rely on.
+    it "clear_traffic forgets the traffic and the page's response, as Ferrum 0.22 does" do
+      network.enable
+      fire_request("doc1", type: "Document")
+      fire_response("doc1", status: 200)
+
+      assert_nil network.clear_traffic
+      assert_empty network.traffic
+      assert_nil network.status
+
+      fire_request("doc2", type: "Document")
+      fire_response("doc2", status: 404)
+      assert_equal 404, network.status, "the next navigation is still recorded"
+    end
+
+    it "clear(:traffic) keeps the page's response, as Ferrum 0.21 did" do
+      network.enable
+      fire_request("doc1", type: "Document")
+      fire_response("doc1", status: 200)
+
+      network.clear(:traffic)
+      assert_empty network.traffic
+      assert_equal 200, network.status
+    end
+
+    it "clear_cache clears the browser cache and keeps the traffic" do
+      network.enable
+      fire_request("doc1", type: "Document")
+      browser.commands.clear
+
+      assert_nil network.clear_cache
+      assert_equal [["Network.clearBrowserCache", {}]], browser.commands
+      refute_empty network.traffic
+    end
+
     it "ignores subresource responses — only the document request counts" do
       network.enable
       fire_request("doc1", type: "Document")

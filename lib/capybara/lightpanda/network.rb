@@ -92,6 +92,21 @@ module Capybara
         true
       end
 
+      # Ferrum 0.22's names for clear(:traffic) / clear(:cache). Like Ferrum,
+      # clear_traffic also forgets the page's response, so `status` is nil
+      # until the next navigation; clear(:traffic) keeps it, as 0.21 did.
+      # A navigation in flight is still recorded when its response lands.
+      def clear_traffic
+        @traffic_mutex.synchronize { @traffic.clear }
+        @last_navigation_response = nil
+        nil
+      end
+
+      def clear_cache
+        browser.command("Network.clearBrowserCache")
+        nil
+      end
+
       # Wipe local state without sending Network.disable. Called by
       # Browser#reset after Target.disposeBrowserContext, which destroys
       # the subscriptions and the Network domain along with the context —
