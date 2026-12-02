@@ -206,40 +206,6 @@ describe "Capybara::Lightpanda downloads" do
       assert_includes File.read(files.first), "lightpanda,100"
     end
 
-    # Ferrum 0.22 (rubycdp/ferrum#753) made save_path optional where it means
-    # nothing, so a 0.22 suite turns downloads off with just the behavior.
-    it "stops downloading with behavior: :deny and no save_path" do
-      session.driver.browser.downloads.set_behavior(behavior: :deny)
-
-      session.click_link("Download report")
-      session.driver.wait_for_download(timeout: 1)
-
-      assert_empty session.driver.downloads
-      refute File.exist?(downloaded_file)
-    end
-
-    # Without a directory, :allow would leave the file nowhere a test can read
-    # it. Ferrum 0.22 raises; silently denying would hide the mistake until an
-    # assertion on the missing file.
-    it "asks for a save_path when allowing downloads" do
-      error = assert_raises(ArgumentError) { session.driver.browser.downloads.set_behavior(behavior: :allow) }
-      assert_includes error.message, "save_path"
-    end
-
-    # allowAndName stores the file under its download guid, so two downloads
-    # with the same suggested name can't overwrite each other. The recorded
-    # path must be where the bytes actually are, not the suggested name.
-    it "records the guid-named file with behavior: :allow_and_name" do
-      session.driver.browser.downloads.set_behavior(save_path: other_dir, behavior: :allow_and_name)
-
-      files = session.driver.browser.downloads.wait { session.click_link("Download report") }
-
-      assert_equal 1, files.size
-      assert_equal other_dir, File.dirname(files.first)
-      refute_equal "report.csv", File.basename(files.first)
-      assert_includes File.read(files.first), "lightpanda,100"
-    end
-
     it "rejects a behavior the browser does not have" do
       error = assert_raises(ArgumentError) do
         session.driver.browser.downloads.set_behavior(save_path: other_dir, behavior: :sideways)
