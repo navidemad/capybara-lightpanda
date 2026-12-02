@@ -78,7 +78,7 @@ module Capybara
         Client::WebSocket.endpoint_uri(settings[:ws_url]) if settings.key?(:ws_url)
         raise ArgumentError, "Lightpanda requires headless mode" if settings[:headless] == false
 
-        unsupported = settings.keys - Options.new.to_h.keys - %i[ws_url base_url]
+        unsupported = settings.keys - Options.new.to_h.keys - %i[ws_url base_url extensions]
         return if unsupported.empty?
 
         raise ArgumentError, "Unsupported Lightpanda driver options: #{unsupported.map(&:inspect).join(', ')}"

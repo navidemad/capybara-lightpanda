@@ -194,6 +194,7 @@ module Capybara
         # is loaded — Browser.setDownloadBehavior is a no-op without one.
         downloads.enable(configured_download_path)
         register_auto_scripts
+        register_init_scripts
         set_viewport
         # Subscribe to dialogs from the first page, not lazily on the first
         # accept_modal — otherwise a dialog nobody pre-armed is invisible and
@@ -575,6 +576,22 @@ module Capybara
         @cookies ||= Cookies.new(self)
       end
 
+      # Sources of the `init_scripts` option, in the order they run.
+      def init_scripts
+        @options.init_script_sources
+      end
+
+      # Ferrum 0.22's `browser.add_init_script`: a file path or
+      # `{ source: "..." }`, run in every document the browser loads from now
+      # on, before the page's own scripts. It is kept in the options, so it
+      # also runs on the page reset_session! creates; the current document
+      # doesn't run it.
+      def add_init_script(script)
+        source = @options.add_init_script(script)
+        page_command("Page.addScriptToEvaluateOnNewDocument", source: source)
+        nil
+      end
+
       # -- Frame Support --
       # `frame_stack` (Array<Node>) is the Capybara `switch_to_frame` stack;
       # it drives where `find` resolves selectors. Stored as Nodes so
@@ -730,6 +747,16 @@ module Capybara
       def register_auto_scripts
         page_command("Page.addScriptToEvaluateOnNewDocument", source: AutoScripts::JS)
         page_command("Runtime.evaluate", expression: AutoScripts::JS)
+      end
+
+      # The `init_scripts` option, registered after the bundle so `_lightpanda`
+      # exists when they run. Unlike the bundle they are not evaluated into the
+      # about:blank page: Chrome doesn't run them there either, and a script
+      # written for the app's pages may throw on a blank document.
+      def register_init_scripts
+        @options.init_script_sources.each do |source|
+          page_command("Page.addScriptToEvaluateOnNewDocument", source: source)
+        end
       end
 
       # Apply the `window_size` option as a JS-visible viewport: it drives
