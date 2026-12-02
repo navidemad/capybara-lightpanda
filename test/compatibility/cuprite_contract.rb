@@ -163,7 +163,6 @@ class CupriteContractTest < Minitest::Test
     port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
     url = "http://127.0.0.1:#{port}/unavailable"
     error = assert_raises(Ferrum::StatusError) { @page.visit(url) }
-    refute_kind_of Ferrum::PendingConnectionsError, error
     assert_includes error.message, url
 
     @page.visit("/child")
@@ -295,9 +294,17 @@ class CupriteContractTest < Minitest::Test
     assert_nil echoed_headers["HTTP_X_THIRD"]
   end
 
+  # Ferrum 0.22 sends header overrides with requests only; `network.emulate`
+  # moves `navigator` too. Lightpanda's headers also move `navigator`, which
+  # no example relies on.
   def test_browser_identity_matches_the_request
-    headers = @page.driver.browser.headers
-    headers.set("User-Agent" => "TestAgent/1", "Accept-Language" => "fr-FR")
+    @page.driver.browser.headers.set("User-Agent" => "HeaderAgent/1", "Accept-Language" => "de-DE")
+    received = echoed_headers
+    assert_equal "HeaderAgent/1", received["HTTP_USER_AGENT"]
+    assert_includes received["HTTP_ACCEPT_LANGUAGE"], "de-DE"
+
+    @page.driver.browser.headers.clear
+    @page.driver.browser.network.emulate(user_agent: "TestAgent/1", accept_language: "fr-FR")
     received = echoed_headers
     assert_equal "TestAgent/1", received["HTTP_USER_AGENT"]
     assert_includes received["HTTP_ACCEPT_LANGUAGE"], "fr-FR"
@@ -336,7 +343,7 @@ class CupriteContractTest < Minitest::Test
     jar = @page.driver.browser.cookies
     jar.set({ name: "session", value: "before", httponly: true, samesite: "Lax" })
     assert_includes echoed_headers.fetch("HTTP_COOKIE"), "session=before"
-    cookie = jar.all.fetch("session")
+    cookie = jar["session"]
     jar.clear
     jar.set(cookie)
     assert_includes echoed_headers.fetch("HTTP_COOKIE"), "session=before", "a saved cookie can be reapplied"
@@ -382,20 +389,22 @@ class CupriteContractTest < Minitest::Test
     assert_includes error.message, "application rejected the edit"
   end
 
-  def test_wait_for_reload_observes_a_new_document_at_the_same_url
+  def test_await_navigation_observes_a_new_document_at_the_same_url
     @page.visit("/")
-    @page.execute_script("window.oldDocument = true; setTimeout(() => location.reload(), 200)")
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    @page.driver.browser.wait_for_reload(5)
+    assert @page.driver.browser.await_navigation(timeout: 5) {
+      @page.execute_script("window.oldDocument = true; setTimeout(() => location.reload(), 200)")
+    }
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 4
     assert_nil @page.evaluate_script("window.oldDocument"), "reload must replace the original document"
   end
 
-  def test_reload_wait_wakes_for_same_document_navigation
+  def test_await_navigation_wakes_for_same_document_navigation
     @page.visit("/")
-    @page.execute_script("setTimeout(() => location.hash = 'summary', 200)")
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    @page.driver.browser.wait_for_reload(5)
+    assert @page.driver.browser.await_navigation(timeout: 5) {
+      @page.execute_script("setTimeout(() => location.hash = 'summary', 200)")
+    }
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 4
     assert_equal "#summary", @page.evaluate_script("location.hash")
   end
@@ -403,9 +412,13 @@ class CupriteContractTest < Minitest::Test
   def test_driver_reload_wait_expires_without_reloading_the_page
     @page.visit("/")
     @page.execute_script("window.unsaved = 'draft'")
-    # Cuprite 0.21 removed `driver.wait_for_reload`; Lightpanda keeps it.
-    waits = [-> { @page.driver.browser.wait_for_reload(0.15) }]
-    waits << -> { @page.driver.wait_for_reload(0.15) } if @page.driver.browser.is_a?(Capybara::Lightpanda::Browser)
+    # Ferrum 0.22's await_navigation returns nil on expiry. Cuprite 0.21
+    # removed `driver.wait_for_reload` and Ferrum 0.22 `browser.wait_for_reload`;
+    # Lightpanda keeps both, truthy either way.
+    waits = [-> { @page.driver.browser.await_navigation(timeout: 0.15) { nil }.nil? }]
+    if @page.driver.browser.is_a?(Capybara::Lightpanda::Browser)
+      waits << -> { @page.driver.browser.wait_for_reload(0.15) } << -> { @page.driver.wait_for_reload(0.15) }
+    end
     waits.each do |wait|
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       assert wait.call
@@ -461,7 +474,7 @@ class CupriteContractTest < Minitest::Test
   def test_redirect_and_iframe_keep_distinct_responses
     @page.visit("/redirect")
     network = @page.driver.browser.network
-    assert network.wait_for_idle(duration: 0.01)
+    assert network.wait_idle(interval: 0.01)
     assert_equal 200, network.status
     assert_equal 200, network.response.status
     statuses = network.traffic.to_h { |hop| [URI(hop.request.url).path, hop.response&.status] }
@@ -470,11 +483,12 @@ class CupriteContractTest < Minitest::Test
     if network.is_a?(Capybara::Lightpanda::Network)
       assert_equal statuses.keys, @page.driver.network_traffic(:all).map { |hop| URI(hop.request.url).path }.uniq
     end
-    network.clear(:cache)
+    network.clear_cache
     refute_empty network.traffic
-    network.clear(:traffic)
+    # Ferrum 0.22's clear_traffic forgets the page's response too.
+    network.clear_traffic
     assert_empty network.traffic
-    assert_equal 200, network.status
+    assert_nil network.status
   end
 
   def test_idle_waits_for_the_response_body
@@ -482,9 +496,9 @@ class CupriteContractTest < Minitest::Test
     @page.execute_script("fetch('/stream').then(r => r.text()); void 0")
     assert @stream_started.pop(timeout: 5), "the server must start streaming"
     network = @page.driver.browser.network
-    refute network.wait_for_idle(timeout: 0.05, duration: 0.01)
+    refute network.wait_idle(timeout: 0.05, interval: 0.01)
     @release_stream << true
-    assert network.wait_for_idle(timeout: 3, duration: 0.01)
+    assert network.wait_idle(timeout: 3, interval: 0.01)
     stream = network.traffic.find { |hop| URI(hop.request.url).path == "/stream" }
     assert_predicate stream, :finished?
   ensure
@@ -495,7 +509,7 @@ class CupriteContractTest < Minitest::Test
     @page.visit("/")
     @page.evaluate_async_script("fetch('http://127.0.0.1:1/closed').catch(arguments[0])")
     network = @page.driver.browser.network
-    assert network.wait_for_idle(timeout: 2, duration: 0.01)
+    assert network.wait_idle(timeout: 2, interval: 0.01)
     failed = network.traffic.find { |hop| hop.request&.url&.end_with?("/closed") }
     assert_predicate failed, :finished?
     assert failed.error
@@ -505,7 +519,7 @@ class CupriteContractTest < Minitest::Test
     @page.visit("/reports")
     calls = 0
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    @page.driver.browser.downloads.wait(3) do
+    download = @page.driver.browser.downloads.await_download(timeout: 3) do
       calls += 1
       @page.click_link("Download report")
     end
@@ -514,20 +528,23 @@ class CupriteContractTest < Minitest::Test
     # already begun and stalls the full 3 seconds.
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2
     assert_equal 1, calls
-    assert_equal "item,total\ncoffee,7\n", File.read(File.join(@directory, "report.csv"))
+    assert_equal File.join(@directory, "report.csv"), download.path
+    assert_equal "report.csv", download.suggested_filename
+    assert_predicate download, :completed?
+    assert_equal "item,total\ncoffee,7\n", File.read(download.path)
   end
 
   def test_block_wait_includes_a_download_started_asynchronously
     @page.visit("/reports")
-    @page.driver.browser.downloads.wait(4) do
+    download = @page.driver.browser.downloads.await_download(timeout: 4) do
       @page.execute_script("setTimeout(() => document.querySelector('a').click(), 1250)")
     end
-    assert_equal "item,total\ncoffee,7\n", File.read(File.join(@directory, "report.csv"))
+    assert_equal "item,total\ncoffee,7\n", File.read(download.path)
   end
 
   def test_download_trigger_exceptions_reach_the_test
     error = assert_raises(RuntimeError) do
-      @page.driver.browser.downloads.wait { raise "trigger failed" }
+      @page.driver.browser.downloads.await_download { raise "trigger failed" }
     end
     assert_equal "trigger failed", error.message
   end
