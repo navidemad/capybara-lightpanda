@@ -350,6 +350,13 @@ page.driver.wait_for_download(timeout: 10)   # blocks, returns the file list
 page.driver.downloads                        # => ["/…/tmp/downloads/export.csv"]
 ```
 
+Each entry is a `Capybara::Lightpanda::Download`, as Ferrum 0.22 returns them:
+`download.path`, `suggested_filename`, `url`, `state` (`:completed`),
+`total_bytes` and `to_h`. It is also the file's absolute path as a String, so
+`File.read(download)` and comparisons with a path still work.
+`page.driver.browser.downloads.await_download { click_link "Export CSV" }`
+returns the one download the block started.
+
 Coming from Cuprite (0.20.0 or newer), `page.driver.browser.downloads.set_behavior(save_path: dir)`
 works as it does there: it sends later downloads to `dir` until the next
 `reset!`. `behavior: :allow_and_name` names each file by its download id, so two

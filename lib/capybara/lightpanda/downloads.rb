@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "download"
 
 module Capybara
   module Lightpanda
@@ -39,8 +40,8 @@ module Capybara
         @mutex = Mutex.new
         @configuration_mutex = Mutex.new
         @name_by_guid = false # allowAndName: the file on disk is named by its guid
-        @pending = {}  # guid => absolute path when the download began
-        @files = []    # absolute paths of completed downloads, in order
+        @pending = {}  # guid => Download, from downloadWillBegin
+        @files = []    # completed Downloads (each its absolute path), in order
         @started = 0   # monotonic count of downloads begun this session
         @will_handler = nil
         @progress_handler = nil
@@ -91,7 +92,8 @@ module Capybara
         @configuration_mutex.synchronize { allow_downloads(destination, prepare_directory: false) }
       end
 
-      # Absolute paths of downloads completed this session (newest last).
+      # Downloads completed this session (newest last). Each is a Download,
+      # which is also its file's absolute path.
       def files
         @mutex.synchronize do
           check_destination!
@@ -145,9 +147,10 @@ module Capybara
         end
       end
 
-      # Ferrum 0.21's await_download: runs the block and waits until the
-      # download it starts has finished. Returns that file's absolute path
-      # (Ferrum returns its metadata hash), or nil when `timeout` passes first.
+      # Ferrum's await_download: runs the block and waits until the download
+      # it starts has finished. Returns its Download (Ferrum 0.22's object,
+      # also the file's absolute path, as 0.21 callers of ours expect), or nil
+      # when `timeout` passes first.
       def await_download(timeout: DEFAULT_AWAIT_TIMEOUT)
         raise ArgumentError, "await_download needs a block that starts the download" unless block_given?
 
@@ -277,25 +280,26 @@ module Capybara
           @mutex.synchronize do
             next unless @path
 
-            @pending[guid] = File.join(@path, @name_by_guid ? guid : name)
+            @pending[guid] = Download.new(File.join(@path, @name_by_guid ? guid : name), params)
             @started += 1
           end
         end
       end
 
-      # downloadProgress carries {guid, state}. On "completed" the file is on
-      # disk at downloadPath/basename; "canceled" just drops the pending entry.
+      # downloadProgress carries {guid, state, receivedBytes, totalBytes}. On
+      # "completed" the file is on disk at the recorded path; "canceled" just
+      # drops the pending entry.
       def build_progress_handler
         lambda do |params|
-          guid = params["guid"]
-          case params["state"]
-          when "completed"
-            @mutex.synchronize do
-              path = @pending.delete(guid)
-              @files << path if path
-            end
-          when "canceled"
-            @mutex.synchronize { @pending.delete(guid) }
+          @mutex.synchronize do
+            download = @pending[params["guid"]]
+            next unless download
+
+            download.update(params)
+            next unless download.completed? || download.canceled?
+
+            @pending.delete(download.guid)
+            @files << download if download.completed?
           end
         end
       end
