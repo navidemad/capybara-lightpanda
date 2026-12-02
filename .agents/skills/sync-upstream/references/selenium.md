@@ -37,7 +37,7 @@ Each entry point with its Selenium counterpart (paths under
 | `#download_path=` | `driver_extensions/downloads_files.rb` | directory path |
 | `#execute_async_script` | `driver.rb` | script receives a completion callback as its last argument |
 | `#execute_cdp` | `driver_extensions/has_cdp.rb` | `(method_string, **params)`, page-session scoped |
-| `#switch_to.alert` | `target_locator.rb`, `alert.rb` | returns the recorded plain `alert()` (`text`, `accept` acknowledging it once; JavaScript already resumed, #358); a confirm/prompt raises `NotSupportedByDriverError`, none raises `ModalNotFound`. Selenium's `dismiss`/`send_keys` and the other locators are not answered |
+| `#switch_to.alert` | `target_locator.rb`, `alert.rb` | returns the recorded plain `alert()` (`text`, `accept` acknowledging it once, `dismiss` an alias since a plain alert has one button; JavaScript already resumed, #358); a confirm/prompt raises `NotSupportedByDriverError`, none raises `ModalNotFound`. Selenium's `send_keys` and the other locators are not answered |
 | `#action.send_keys(*keys).perform` | `driver.rb#action(**)`, `action_builder.rb` | arrow keys and Enter only, others raise `NotSupportedByDriverError`; takes and ignores Selenium's `async:`/`devices:`/`duration:` (`Remote::Bridge#action`), an unknown keyword raises (#309) |
 | `node.rb#native` (self) + `#attribute` | `element.rb` | `attribute` reads live properties (e.g. `validationMessage`) as strings |
 
