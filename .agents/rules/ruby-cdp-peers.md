@@ -4,7 +4,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-03; release v1.0.0 (2026-12-02, `53a8d7e25a`) = main. 1.0 is 0.22 without its deprecated names (#760: `:extensions`/`add_extension`, `network.clear`, `browser.reset`; ours keeps all three for older suites), on Ruby ≥ 3.3 (as ours) and with raised dependency floors (see Outstanding). No open PRs.
+https://github.com/rubycdp/ferrum — reviewed 2026-12-03; release v1.0.0 (2026-12-02, `53a8d7e25a`) = main. 1.0 is 0.22 without its deprecated names (#760: `:extensions`/`add_extension`, `network.clear`, `browser.reset`; ours keeps all three for older suites), on Ruby ≥ 3.3 (as ours) and with the dependency floors our gemspec shares (`websocket-driver` ≥ 0.9.1, `concurrent-ruby` ≥ 1.3.7, for advisories published 2026-12-01). No open PRs.
 
 0.22 audited. Immune by design: per-context download behavior (#753: `downloads.rb#allow_downloads` sends `Browser.setDownloadBehavior` on the connection, one page per context, re-armed after reset), disconnect when close raises (#754: `browser.rb#quit` tears down in `ensure`s and never sends `Browser.close`), immediate NoExecutionContextError for a gone frame (#758: `with_default_context_wait` is bounded, `runtime.rb#call_in_frame` raises at once, a dead connection releases pending commands). Released result handles (#757) → Adopted, stale-node mapping (#755) → Diverged. N/A: #746 handle API, #747 viewport module, #752, `window_bounds`, `context`/`page.downloads`, detached-target callbacks (#750). The 0.22 names a migrating suite calls are under Cuprite.
 
@@ -48,7 +48,6 @@ https://github.com/rubycdp/ferrum — reviewed 2026-12-03; release v1.0.0 (2026-
 
 ### Outstanding adoption candidates
 
-- **[tiny]** Ferrum 1.0 dependency floors (`websocket-driver` ≥ 0.9.1, `concurrent-ruby` ≥ 1.3.7, for advisories published 2026-12-01) ↔ `capybara-lightpanda.gemspec`: ours allows `websocket-driver ~> 0.8` (four advisories below 0.9.1, GHSA-7c6x-34q5-4g2j the last) and locks 0.9.0; `concurrent-ruby ~> 1.3` allows < 1.3.7. Exposure is small (the peer is the browser we spawn, or a `ws_url` the user chose), but an audit flags the range.
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
 
 ### Diverged on purpose

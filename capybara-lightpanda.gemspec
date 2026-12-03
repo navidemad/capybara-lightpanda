@@ -30,6 +30,6 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "capybara", ">= 3.0", "< 5"
-  spec.add_dependency "concurrent-ruby", "~> 1.3"
-  spec.add_dependency "websocket-driver", "~> 0.8"
+  spec.add_dependency "concurrent-ruby", "~> 1.3", ">= 1.3.7"
+  spec.add_dependency "websocket-driver", "~> 0.9", ">= 0.9.1"
 end
