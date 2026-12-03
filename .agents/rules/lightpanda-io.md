@@ -1,6 +1,6 @@
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Source audit verified 2026-12-02 at `3fc0ceb2b` (build 12763); the published nightly and release candidate 1.0.7-rc1 (2026-12-02, all four platform assets) are both 12734 (`a2814cbe8`). Release 1.0.6 (2026-11-27) is the rc2 commit (12447, `240f6b81a`): it carries everything under "Behavior above the floor" except the 1.0.7-rc1 list. Nightlies print `1.1.0-nightly.<count>+<hash>` (`Process.check_version!` parses it). `Binary::DEFAULT_VERSION` pins 1.0.6; the previous release, 1.0.5 (2026-11-20), is 12297 (`8f220d5b4`).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Source audit verified 2026-12-03 at `7f211b6c9` (build 12795), which is also the published nightly (2026-12-03); release candidate 1.0.7-rc1 (2026-12-02, all four platform assets) is 12734 (`a2814cbe8`). Release 1.0.6 (2026-11-27) is the rc2 commit (12447, `240f6b81a`): it carries everything under "Behavior above the floor" except the 1.0.7-rc1 list. Nightlies print `1.1.0-nightly.<count>+<hash>` (`Process.check_version!` parses it). `Binary::DEFAULT_VERSION` pins 1.0.6; the previous release, 1.0.5 (2026-11-20), is 12297 (`8f220d5b4`).
 
 ## Version and transport constraints
 
@@ -12,7 +12,7 @@ Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Source audit veri
 
 ## CDP commands used by the gem
 
-All **37 distinct literal commands** below are admitted by the dispatch enums at 1.0.5 (12297), 1.0.6 (12447) and the audited SHA (12763), and the 14 Zig-emitted events below are still emitted there. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
+All **38 distinct literal commands** below are admitted by the dispatch enums at 1.0.5 (12297), 1.0.6 (12447) and the audited SHA (12795), and the 14 Zig-emitted events below are still emitted there. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
 
 **Multi-target CDP (#3945, in the floor):** per-page state lives on a `Target` (up to 16 per context, all closed by `disposeBrowserContext`), each its own inspector context group. `target_id` still equals the root frame id (`target.zig#id.toFrameId`), which `browser.rb#subscribe_to_navigation` relies on.
 
@@ -21,7 +21,7 @@ All **37 distinct literal commands** below are admitted by the dispatch enums at
 | Browser | `setDownloadBehavior` |
 | DOM | `describeNode`, `setFileInputFiles` |
 | Emulation | `setDeviceMetricsOverride`, `setUserAgentOverride` |
-| Input | `dispatchKeyEvent`, `insertText` |
+| Input | `dispatchKeyEvent`, `dispatchMouseEvent`, `insertText` |
 | LP | `configureLoading`, `handleJavaScriptDialog`, `version`, `waitUntil` |
 | Network | `clearBrowserCache`, `clearBrowserCookies`, `deleteCookies`, `disable`, `enable`, `getAllCookies`, `getCookies`, `setCookie`, `setCookies`, `setExtraHTTPHeaders` |
 | Page | `addScriptToEvaluateOnNewDocument`, `captureScreenshot`, `enable`, `getLayoutMetrics`, `navigate`, `reload`, `setLifecycleEventsEnabled` |
@@ -60,7 +60,7 @@ DOM.scrollIntoViewIfNeeded
 DOM.performSearch            DOM.getSearchResults        DOM.discardSearchResults
 DOM.getContentQuads          DOM.requestChildNodes
 DOM.getFrameOwner            DOM.getOuterHTML            DOM.requestNode
-Input.dispatchMouseEvent     Input.dispatchTouchEvent
+Input.dispatchTouchEvent
 Input.setInterceptDrags      Input.dispatchDragEvent (#4228, 11246; external text drag only, no files or native dragstart)
 Page.frameDetached (event, removed iframes)
 Network.setBlockedURLs (`urlPatterns: [{urlPattern, block}]` only, no legacy `urls`; sets the browser-wide HttpClient list, which disposeBrowserContext does not clear)
@@ -98,7 +98,7 @@ LP.configureCDP              LP.getContentSignal
 - **Node handles:** old-document `this` can raise NoExecutionContextError; old nodes passed as arguments can raise a cross-world error mapped to NodeNotFoundError. Only actual nodes have subtype node; ordinary objects serialize by value and cyclic values can be refused.
 - **Modals:** form method=dialog closes the ancestor dialog without navigation; a closed dialog subtree is invisible, which the Spree/Turbo confirm flow depends on. Use LP.handleJavaScriptDialog before the action. Page.handleJavaScriptDialog deliberately errors. One pre-arm slot is consumed once; do not raise from the event-dispatch thread.
 - **Resources:** CLI resource loading defaults off. Process passes `--load-resources stylesheet` (+ image when requested); create_page sends LP.configureLoading with subFrame/worker true. Keep iframe/worker configuration on the existing per-context CDP path; the frame-loading/build-args tests prevent CLI/CDP drift. `subFrame: false` is not a cheap middle ground: from #4515 (11917) such an iframe gets an about:blank window whose HTTP and WebSocket requests are all refused.
-- **External CSS:** loaded synchronously into the cascade; a sheet over 4 MiB is dropped whole. A large development sheet can expose normally hidden menus. Up to 12701 a `<link>`'s `media` attribute is ignored, so a `media="print"` sheet applies on screen; from #4887 (12702) it applies only when its media matches.
+- **External CSS:** loaded synchronously into the cascade; a sheet over 4 MiB is dropped whole. A large development sheet can expose normally hidden menus. Up to 12701 a `<link>`'s `media` attribute is ignored, so a `media="print"` sheet applies on screen; from #4887 (12702) it applies only when its media matches. Up to 12790 only a `rel` of exactly `stylesheet` loads a sheet, so VitePress's `rel="preload stylesheet"` pages get no CSS and show their hidden menus; from #4921 (12791) `rel` is a case-insensitive keyword list.
 - **Viewport:** Emulation changes innerWidth/Height, matchMedia and layout metrics; rects remain approximate. Resizing fires MediaQueryList changes, but stylesheet @media cascade was only re-resolved after navigation in the verified viewport tests. Default 1920×1080 mirrors the browser; changing it shifts existing media branches.
 - **Hit testing:** retain owning-frame and outer-to-inner shadow checks. ShadowRoot hit testing (#4184, 11071) is in the floor; predicates.js still feature-detects it. Native shadow visibility excludes unslotted light DOM/replaced slot fallback (#4190). On 1.0.4 hit testing ignores stacking/positioning (layered from 12260, see below). In the floor (#4371, not in 1.0.1; block boxes start at the parent's left edge since #4342, 11478) an empty following block can cover an absolutely positioned sibling's overflow, and isObscured then reports true. CLICK_JS never hit-tests, so clicks are unaffected.
 - **Styles/text:** checkVisibility uses active stylesheets and UA rules, including hidden inputs, closed details and popovers. getComputedStyle does not resolve arbitrary cascade properties (`display` from stylesheets from 12427, #4762); do not replace native visibility with a JS cascade walk. Position/offsetParent obey stylesheet position (#4142). Screenshots are text-layout PNGs up to 1.0.5; from 12387 (#4734) `Page.captureScreenshot` and `Page.getLayoutMetrics` draw from the layout engine (PDF stays reader-mode). Neither is visual-regression output; printToPDF remains fake. Cascade gaps on 1.0.4 (verified 2026-11-18): rules inside `@supports` are dropped (applied from 12324, #4708), a `var()` value is not resolved (`display: var(--d)` does not hide, `text-transform: var(--tt)` does not apply), and `text-transform: capitalize` and `::first-letter` leave innerText as written (uppercase/lowercase apply), so `text` casing can differ from Chrome. `var()` and `capitalize` apply from nightly 12520/12497 (see below).
@@ -147,7 +147,7 @@ Release 1.0.6 (12298–12447). Validated 2026-11-28 on the 1.0.6 aarch64-macos r
 - `Access-Control-Allow-Headers: *` also covers `Authorization` (#4729, 12377), as every browser does against the spec.
 - `getComputedStyle().display` reports the value stylesheets set (#4762, 12427). A fixed or absolute box with `top` and `bottom` takes its height from both (#4765, 12434), closing #4263 (fixed inset overlays). Hit testing orders by every `z-index` (#4767, 12436).
 
-Release candidate 1.0.7-rc1 = nightly 12734 (12448–12734), not in 1.0.6. Validated 2026-12-02 on the 1.0.7-rc1 aarch64-macos binary (12734): `test:all` 894 runs and `spec:shared:parallel` green. The skip audit passed 4 of its 14 examples: the three `drag_to` modifier patterns (#4851) and `select input with datalist` (#4850). Below 1.0.7 they still fail, so drop them (or gate them on the build) with the pin bump. The main-only entry is not validated:
+Release candidate 1.0.7-rc1 (12448–12734), not in 1.0.6. Validated 2026-12-02 on the 1.0.7-rc1 aarch64-macos binary (12734): `test:all` 894 runs and `spec:shared:parallel` green. The skip audit passed 4 of its 14 examples: the three `drag_to` modifier patterns (#4851) and `select input with datalist` (#4850). Below 1.0.7 they still fail, so drop them (or gate them on the build) with the pin bump.
 
 - IntersectionObserver keeps every observation and re-checks it against layout geometry (#4772, 12451): an element that moves or scrolls into the viewport now fires later, where it used to get one entry and no more. Turbo lazy frames (`loading="lazy"`) ride this path. ResizeObserver honors `box` and fires on content changes (#4770, 12453). Both deliver on one rendering task (#4803, 12548), every 5 ms slowing to 100 ms, that doesn't hold the page from being done; the use-after-free it introduced (ResizeObserver callbacks queueing microtasks) is fixed by #4829 (12587, in the published nightly; nightly 12585 had it).
 - A property read resolves `var(--x)` (#4781, 12520), so `display: var(--d)` hides and Tailwind 4 utilities apply; `getComputedStyle` still returns unsubstituted values for properties the style manager doesn't track. `text-transform: capitalize` applies to innerText, and form controls default to `none` (#4779, 12497).
@@ -165,7 +165,7 @@ Release candidate 1.0.7-rc1 = nightly 12734 (12448–12734), not in 1.0.6. Valid
 - `Input.dispatchMouseEvent` honors `modifiers` (#4851, ours, 12625; see Drag) and `Input.dispatchKeyEvent` passes `autoRepeat` to `KeyboardEvent.repeat` (#4892, 12724; the gem never sets it).
 - XHR decodes `responseText` with the declared charset (#4858, 12662); `overrideMimeType` charsets and document responses follow on main (#4907/#4909, 12742/12751).
 
-Main only (12735–12763): ResizeObserver also fires when `Emulation.setDeviceMetricsOverride` resizes the viewport (#4918, 12762), so a layout picked from an observed box's width follows `window_size`/`resize_to`.
+Nightly 12795 (12735–12795), not in 1.0.7-rc1 and not validated: ResizeObserver also fires when `Emulation.setDeviceMetricsOverride` resizes the viewport (#4918, 12762), so a layout picked from an observed box's width follows `window_size`/`resize_to`. `<link rel>` is a keyword list (#4921, 12791, see External CSS). Web Locks requests of a realm that navigated away are dropped instead of staying held and double-releasing their handles on a later `steal` (#4821, 12780).
 
 ## Upstream open issues that affect this gem
 
@@ -173,7 +173,7 @@ Main only (12735–12763): ResizeObserver also fires when `Emulation.setDeviceMe
 |---|---|---|
 | #4371 | Hit testing | Regression in the floor (1.0.1 OK): an empty block after a positioned element spans the viewport and wins elementFromPoint. Symptom cleared from 12260 by layered hit testing (#4689, verified on 1.0.5); still open, still hits the 1.0.4 floor. |
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
-| #4568 | Drag | No Pointer Capture API at 12763 (#4660 closed unmerged). GoodJob's chart calls `setPointerCapture` before installing drag listeners; a local port of #4660 delivered the captured move and release outside the canvas, as Chrome does (verified 2026-11). |
+| #4568 | Drag | No Pointer Capture API at 12795 (#4660 closed unmerged). GoodJob's chart calls `setPointerCapture` before installing drag listeners; a local port of #4660 delivered the captured move and release outside the canvas, as Chrome does (verified 2026-11). |
 | (wishlist A63) | Drag | scrollIntoView ignores alignment options; HTML5_DRAG_JS centers manually to avoid pushing neighbours offscreen. |
 
 ## CLI details that affect the gem
