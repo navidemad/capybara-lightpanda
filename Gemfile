@@ -7,7 +7,7 @@ gemspec
 gem "rake", "~> 13"
 
 group :development do
-  gem "rubocop", "~> 1.0"
+  gem "rubocop", "~> 1.93"
 end
 
 group :test do
