@@ -9,7 +9,7 @@ Sections:
 - [Reproducer skeleton (Step 6)](#reproducer-skeleton-step-6) — `repro.js` + `repro.sh` with the non-default `chrome-remote-interface` config Lightpanda needs
 - [Issue body (Step 7)](#issue-body-step-7) — bug report with broken-vs-expected sequence diagrams
 - [Commit message (Step 8)](#commit-message-step-8) — area-prefixed, includes `Closes #<n>`
-- [PR description (Step 8)](#pr-description-step-8) — fix-pathway flowchart, test summary
+- [PR description (Step 8)](#pr-description-step-8) — review question, observed evidence, and relevant performance costs
 - [Final report to user (Step 9)](#final-report-to-user-step-9) — what shipped, what's next
 
 ---
@@ -333,51 +333,30 @@ Match the project's commit style — check `git log --oneline -20` for examples.
 
 ## PR description (Step 8)
 
+Lead with the observable behavior. When the maintainer needs to decide a compatibility or performance trade-off, put the question and its consequence in the opening. Use exact API and symbol names so the description is searchable.
+
 ````markdown
-## What
+<Trigger, previous result, and patched result in one or two sentences.>
 
-<one-paragraph: the bug + the fix, in CDP/browser-spec terms>
+Closes #<issue-num>
 
-Closes #<issue-num>.
+## Change
 
-## Root cause
+<Identify the code path and the decision that changes. Cite the relevant spec where it explains the choice.>
 
-<which Zig function, which control flow path, what was missing — three or four sentences max>
+## Evidence
 
-```mermaid
-flowchart LR
-    A[<entry point: CDP method or JS API>] --> B[<old broken path>]
-    B --> C[<wrong outcome>]
-    style B fill:#fdd,color:#000
-    style C fill:#fdd,color:#000
-```
-
-## Fix
-
-<what changed in code — bullet list, two or three items>
-
-- `src/<file>.zig` — `<function>`: <one-line>
-- `src/<file>.zig` — `<function>`: <one-line>
-
-```mermaid
-flowchart LR
-    A[<entry point>] --> B[<new path>]
-    B --> C[<correct outcome>]
-    style B fill:#dfd,color:#000
-    style C fill:#dfd,color:#000
-```
-
-## Test
-
-- **Unit test**: `<file:test name>` — fails on `main`, passes with this commit.
-- **Reproducer**: the `repro.sh` from #<issue-num> exits 1 on `main`, exits 0 with this commit. <one-sentence summary of what the script asserts>.
-
-## Notes
-
-<any caveats, deliberate scope limits, or follow-up issues to file>
+- <Named regression or linked issue probe, same input> — baseline: <observed result>; patched: <observed result>.
+- <Additional control or integration result, if useful. Identify the platform or companion patches it required.>
 ````
 
-Diagrams are not optional. They cut review time dramatically when the reviewer is doing surgery on engine code they didn't write.
+A value change such as `block` → `inline-block` can stand on its own. Add a table for platform-dependent results or one diagram when branches or event order would be hard to follow in prose. Report suite totals after the targeted observation. If a probe ran on only one revision, say which one.
+
+### When to include `## Performance`
+
+Add this section when the change could materially affect a repeated operation, allocation, retained memory, or I/O, or when the PR claims a performance improvement. Identify what pays the cost and how often: once per document, per node, or on every style read, for example.
+
+Use the cheapest check that answers the review question. For a larger packed struct, report bytes per entry before and after. For a hot traversal, compare the same representative input on the base and patch, using the same build mode and machine. Give the fixture or command, input size, metric and units. For timings, report the number of runs and their spread when variation matters. If runtime impact is unmeasured, say so and describe the extra work and what determines its size. Omit the section when there is no material performance question.
 
 Do **not** mention `capybara-lightpanda` or the wishlist by name. The fix should stand on its own merits — Lightpanda is a browser used by many clients, and naming one downstream consumer biases reviewers. Refer to "downstream CDP clients" generically if context demands.
 

@@ -1,6 +1,6 @@
 # Visual Verification of GitHub Markdown Rendering
 
-Apply this after `gh issue create` (Step 7c) and after `gh pr create` (Step 8e). Mermaid diagrams, nested code fences, and HEREDOC escape edge cases break in subtle ways that look fine in the raw markdown but render wrong on GitHub. Two minutes of polishing the rendered page beats leaving a sloppy artifact for the maintainer to puzzle over.
+Apply this after `gh issue create` (Step 7c) and after `gh pr create` (Step 8d). Mermaid diagrams, nested code fences, and HEREDOC escape edge cases break in subtle ways that look fine in the raw markdown but render wrong on GitHub. Two minutes of polishing the rendered page beats leaving a sloppy artifact for the maintainer to puzzle over.
 
 ## How to inspect
 
@@ -44,12 +44,12 @@ DOM checks that settle each question in one `eval` (all verified 2026-08-24):
 
 - **Both sequence diagrams** (broken vs. expected) render. They're the fastest way for a Zig engineer to understand a bug they didn't write.
 
-## PR-only checks (Step 8e)
+## PR-only checks (Step 8d)
 
-- **Both flowchart mermaid blocks render** — root-cause flowchart (red nodes for the broken path via `style B fill:#fdd`) and fix flowchart (green nodes via `style B fill:#dfd`). Color is a nice-to-have; the diagram structure rendering at all is the must-have. If a node label is truncated or arrows overlap, simplify the diagram and re-publish.
-- **`Closes #<n>` is hyperlinked**, not plain text. GitHub turns recognized closing keywords into a link to the linked issue with a hover preview. If it shows as plain text, the syntax is wrong (rare; covered by Step 8d's programmatic check, but visual confirmation is faster than reading JSON).
-- **The "Linked issues" / "Development" sidebar** on the right shows the issue from Step 7. Same signal as 8d but visual.
-- **The "Files changed" tab matches the Fix bullets** — if a file appears in the diff that isn't in the bullets, either the bullets are incomplete or the diff has unrelated noise.
+- Read the opening and `## Evidence` in raw Markdown. Can you identify the changed behavior, any decision requested, and what the named probe observed on each tested revision? Check that integration results identify any companion patches. Inspect any table or diagram in the rendered body.
+- **`Closes #<n>` is hyperlinked**, not plain text. GitHub turns recognized closing keywords into a link to the linked issue with a hover preview. If it shows as plain text, the syntax is wrong (rare; covered by Step 8c's programmatic check, but visual confirmation is faster than reading JSON).
+- **The "Linked issues" / "Development" sidebar** on the right shows the issue from Step 7. Same signal as 8c but visual.
+- Check the described code path against the diff. If it introduces a material cost or claims a speedup, check that `## Performance` gives the affected operation, workload and comparable measurements, or clearly identifies what remains unmeasured.
 
 ## Fix-and-republish loop
 

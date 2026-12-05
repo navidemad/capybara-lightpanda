@@ -1,6 +1,6 @@
 # Advanced GFM features
 
-GitHub Flavored Markdown supports several features beyond standard markdown. Use these where they add genuine value in issue / PR bodies (Steps 7 and 8). The mermaid diagrams the skill already mandates are the load-bearing example — the rest below are optional, used only when they reduce reviewer effort.
+GitHub Flavored Markdown supports several features beyond standard markdown. Use these where they add genuine value in issue / PR bodies (Steps 7 and 8).
 
 ## `<kbd>` — keyboard shortcuts
 
@@ -44,7 +44,7 @@ graph TD
 ```
 ````
 
-This skill already mandates two diagrams per fix — sequence diagram (broken vs. expected) in the issue body, flowchart (old vs. new code path) in the PR body. See `templates.md`.
+Issues use two sequence diagrams for the broken and expected flows. A PR can use a flowchart when it clarifies a branch or event order. See the PR description in `templates.md`.
 
 ## GeoJSON / TopoJSON maps
 
