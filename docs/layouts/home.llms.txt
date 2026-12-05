@@ -1,0 +1,23 @@
+# capybara-lightpanda
+
+> A Ruby Capybara driver for the Lightpanda headless browser. Each link below opens one section of the documentation as Markdown.
+
+## Driver guide
+
+{{ $guide := site.GetPage "/docs" -}}
+{{ range after 1 (split $guide.RawContent "\n## ") -}}
+  {{ $heading := index (split . "\n") 0 -}}
+  {{ $title := replaceRE `\s*\{.*$` "" $heading -}}
+  {{ $slug := replaceRE `^.*\{\s*#([\w-]+)\s*\}$` "$1" $heading -}}
+  {{ if eq $slug $heading }}{{ $slug = anchorize $title }}{{ end -}}
+  {{ $body := replace (strings.TrimPrefix $heading .) "](#" (printf "](%s#" $guide.Permalink) -}}
+  {{ $topic := resources.FromString (printf "docs/%s.md" $slug) (printf "# %s\n\n%s\n" $title (trim $body "\n")) -}}
+  {{ $subheads := findRESubmatch `(?m)^### (.+?)(?: \{[^}]+\})?$` $body -}}
+- [{{ $title }}]({{ $topic.Permalink }}){{ with $subheads }} — {{ $names := slice }}{{ range . }}{{ $names = $names | append (index . 1) }}{{ end }}{{ delimit $names ", " }}{{ end }}
+{{ end }}
+## Optional
+
+- [Full guide]({{ $guide.Permalink }}) — browse all sections together.
+- [Beta testing](https://raw.githubusercontent.com/navidemad/capybara-lightpanda/main/BETA_TESTING.md) — try the driver alongside an existing suite and report failures.
+- [Cuprite and Selenium migration guide](https://github.com/navidemad/capybara-lightpanda/blob/main/CUPRITE_COMPATIBILITY.md) — driver registration, supported helpers and compatibility tests.
+- [Changelog](https://raw.githubusercontent.com/navidemad/capybara-lightpanda/main/CHANGELOG.md) — check changes by gem release.

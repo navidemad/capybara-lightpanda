@@ -17,10 +17,11 @@ A [Capybara](https://github.com/teamcapybara/capybara) driver for [Lightpanda](h
 We saw these numbers on a Rails 8.1 app with 24 system tests.<br>
 The two drivers took the same time, about 7 seconds.
 
-Each week, we run the driver on the tests of [ten real apps](https://navidemad.github.io/capybara-lightpanda/docs/#validation).
+Each week, we run the driver on the tests of [eleven real apps](https://navidemad.github.io/capybara-lightpanda/docs/#validation).
 
 **[Read the docs on the website →](https://navidemad.github.io/capybara-lightpanda/docs/)**<br>
 You will find all the options there, setup recipes, Turbo, and help with errors.
+Agents can use [llms.txt](https://navidemad.github.io/capybara-lightpanda/llms.txt) to read one topic at a time, or open the [guide source](docs/content/docs.md) in a checkout.
 
 ## Install
 
@@ -131,7 +132,7 @@ Step 3. Run
   Lightpanda. Run each one alone, one more time. Drop it if it now passes.
 
 Step 4. Sort the failures
-- Known limit, do not report: the test needs a screenshot, pixel positions,
+- Known limit, do not report: the test compares screenshot pixels, pixel positions,
   real scrolling, a second tab or window, or a menu that only CSS :hover opens.
   Full list: https://navidemad.github.io/capybara-lightpanda/docs/#limits
 - Everything else is a real problem. For each one:
@@ -165,10 +166,10 @@ Then wait for my answer.
 Lightpanda runs your JavaScript, reads your CSS and works with Turbo.<br>
 On the real Rails apps we test each week, almost all tests pass with no change.
 
-Lightpanda has no layout engine.<br>
+Lightpanda computes approximate layout.<br>
 So a few kinds of tests still need your old driver:
 
-- tests with screenshots
+- tests that compare screenshots
 - tests with pixel positions or real scrolling
 - tests with a second tab
 - tests with a menu that only CSS `:hover` can open
@@ -273,7 +274,7 @@ Capybara.register_driver(:store_system) do |app|
 end
 ```
 
-Keep a Chrome driver for tests that need screenshots, live layout changes, or more than one tab.
+Keep a Chrome driver for tests that compare screenshots, check live layout changes, or open more than one tab.
 The [migration audit](CUPRITE_COMPATIBILITY.md) lists the helpers that pass on both drivers,
 the original app specs we ran, and the edits those suites still need.
 

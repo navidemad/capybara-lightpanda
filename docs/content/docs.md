@@ -15,8 +15,7 @@ description: "Install, configure, and run capybara-lightpanda — the Capybara d
 | **Windows** | WSL2 only — Lightpanda publishes no native Windows build |
 
 Anything else raises `UnsupportedPlatformError` at boot, naming the platform it
-detected, rather than failing somewhere deep in your suite. Nothing else is
-needed — no Chrome, no chromedriver, no Node.
+detected, rather than failing somewhere deep in your suite. On Linux, check the [glibc requirement](#linux-runtime).
 
 ### 1. Add the gem
 
@@ -53,7 +52,7 @@ provisions the Lightpanda binary itself — downloaded into `~/.cache/lightpanda
 (`$XDG_CACHE_HOME/lightpanda/` when set) — then boots `lightpanda serve` on an
 ephemeral port and connects over CDP.
 
-Two things follow from that, and both surprise people:
+Here is how browser provisioning works:
 
 - The download is the Lightpanda release this gem version was validated
   against, kept in a version-scoped file and never refreshed on age. Upgrading
@@ -101,11 +100,12 @@ end
 | `process_timeout` | `10` | Wait this long for `lightpanda serve` to start before failing |
 | `handshake_timeout` | `5` | Budget for the WebSocket TCP + Upgrade handshake alone. Separate from `timeout` because a handshake either lands in a few hundred ms or never |
 | `browser_path` | `nil` | Path to a binary **you** manage — used unconditionally. When `nil` the gem downloads its own copy under `~/.cache/lightpanda/`, falling back to a `lightpanda` on `PATH` while that cache is cold (see [quick start](#install)) |
-| `window_size` | `[1920, 1080]` | Drives `window.innerWidth`/`innerHeight` and what `@media` / `matchMedia` evaluate against. JS-visible viewport only — no reflow (see [limitations](#limits)). The default mirrors Lightpanda's native viewport, so leaving it alone changes nothing |
+| `window_size` | `[1920, 1080]` | Drives `window.innerWidth`/`innerHeight` and what `@media` / `matchMedia` evaluate against. Layout is approximate (see [limitations](#limits)). The default mirrors Lightpanda's native viewport, so leaving it alone changes nothing |
 | `ws_url` | `nil` | Connect to a Lightpanda you started yourself rather than spawning one — see [external browser](#external-browser). `host`, `port` and `browser_path` are unused when it is set |
 | `timezone` | `nil` (host zone) | IANA zone the browser reports through `Date` and `Intl`, e.g. `"America/New_York"`. Set as `TZ` on the browser process only, so your test process and app keep their own zone. Per process, not per test, and unused with `ws_url` — see [limitations](#limits) |
 | `init_scripts` | `[]` | JavaScript run in every page and iframe before the page's own scripts: file paths or `{ source: "..." }`, e.g. a fixed clock or a disabled analytics client. Files are read when the driver starts. Cuprite's older `extensions:` is accepted too and runs first. `driver.browser.add_init_script(script)` adds one for the next pages, `reset_session!` included. The blank page a session starts on doesn't run them, as in Chrome |
 | `save_path` | `Capybara.save_path` | Where downloaded files land. Downloads stay off when both are `nil` |
+| `load_images` | `false` | Fetch images when running a local browser. Image requests then appear in network traffic and count toward network idle. |
 | `logger` | `nil` | An IO (or `Capybara::Lightpanda::Logger`) that receives raw CDP traffic. `LIGHTPANDA_DEBUG=1` wires `$stdout` |
 | `raise_on_unhandled_modal` | `false` | A JS dialog that opens with no `accept_*`/`dismiss_*` wrapper in flight is resolved by Lightpanda's default (confirm → cancel, prompt → `null`, alert → dismissed), so a runaway `confirm` cancels the action and the spec still passes. `false` prints a warning naming the dialog text; `true` raises `Capybara::Lightpanda::UnhandledModalError` from the click or `visit` that opened it |
 | `headless` | `true` | Accepted so option sets written for other drivers keep working, and inert — headless is the only mode Lightpanda has |
@@ -176,18 +176,7 @@ Two supporting knobs:
 
 ### Dynamic port for parallel tests
 
-```ruby
-def available_port
-  server = TCPServer.new("127.0.0.1", 0)
-  port = server.addr[1]
-  server.close
-  port
-end
-
-Capybara::Lightpanda.configure do |config|
-  config.port = ENV.fetch("LIGHTPANDA_PORT", available_port).to_i
-end
-```
+Leave `port` at its default of `0`. Each browser binds its own available port, including when several workers start together.
 
 ## Setup recipes { #setup }
 
@@ -217,15 +206,16 @@ if ENV["BROWSER"] == "lightpanda"
 end
 ```
 
-Only `javascript_driver` moves, so tests that run on `rack_test` stay where they
+For Rails system tests, apply the same condition where the suite calls `driven_by` and select `:lightpanda` there.
+
+In plain Capybara, only `javascript_driver` moves, so tests that run on `rack_test` stay where they
 are. If your suite sets `Capybara.default_driver` itself, or calls `Capybara.use_default_driver` in setup or teardown blocks, gate `Capybara.default_driver` the same way. Otherwise those tests keep running on your old driver.
 
 ```bash
 BROWSER=lightpanda bundle exec rspec spec/system/
 ```
 
-What the driver can't do (screenshots, pixel geometry, a second window, CSS
-`:hover`) is listed under [known limitations](#limits).
+For screenshot comparisons, pixel geometry, additional windows and CSS `:hover`, see [known limitations](#limits).
 
 ### Login helper via cookies
 
@@ -265,7 +255,7 @@ end
 
 ```bash
 lightpanda serve --host 127.0.0.1 --port 9222 \
-  --enable-external-stylesheets --cdp-max-message-size 104857600 &
+  --load-resources stylesheet --cdp-max-message-size 104857600 --cdp-allow-timezone-override &
 LIGHTPANDA_WS_URL=ws://127.0.0.1:9222/ bundle exec rspec
 ```
 
@@ -273,15 +263,17 @@ Three things change once the browser is yours:
 
 - **The flags are yours too.** Match what the spawn path passes, or the browser
   behaves differently for reasons nothing reports.
-  `--enable-external-stylesheets` fetches `<link rel="stylesheet">` so linked CSS
+  `--load-resources stylesheet` fetches `<link rel="stylesheet">` so linked CSS
   counts toward visibility; without it `visible?` quietly starts answering
   something else. `--cdp-max-message-size` lifts the 1 MiB default that a large
   `execute_script` payload — jQuery plus plugins, instrumentation bundles —
   exceeds, and an oversized message kills the whole CDP connection with no
   protocol error to read. Keep it at 100 MiB: the driver accepts results up to
   the same size, and a message over either limit raises `DeadBrowserError`
-  naming that limit. Add `--load-resources image` if the suite sets
-  `load_images: true`.
+  naming that limit. For image fetches, use one flag, `--load-resources stylesheet,image`.
+  The example enables runtime time zone changes on the default release.
+  Use a dedicated process for tests that change the zone, since the setting
+  affects the whole browser. Omit the time zone flag on releases before 1.0.6.
 - **So is shutdown.** The driver closes its CDP connection at exit but never
   signals a process it did not start.
 - **The version floor still applies.** The driver asks the endpoint for its
@@ -330,7 +322,7 @@ jobs:
 | JavaScript — `evaluate_script`, `execute_script`, `evaluate_async_script` | ✓ (V8) |
 | Forms — `fill_in`, `click_button`, `select`, `choose`, `check`, `uncheck` | ✓ |
 | File uploads — `attach_file` | ✓ — `DOM.setFileInputFiles` + multipart submit (build ≥6672) |
-| Finders — `find`, `all`, `within`, CSS + XPath | ✓ |
+| Finders — `find`, `all`, `within`, CSS + XPath | ✓ — visible-element queries exclude fully transparent controls |
 | Matchers — `assert_selector`, `assert_text`, `has_field?`, `has_select?` | ✓ |
 | Cookies — `set_cookie`, `clear_cookies`, `remove_cookie` | ✓ |
 | HTTP response — `status_code`, `response_headers` | ✓ — from `Network.responseReceived` |
@@ -339,7 +331,7 @@ jobs:
 | Keyboard — `send_keys` with modifiers | ✓ |
 | Downloads — `Content-Disposition: attachment` responses | ✓ — streamed to `save_path` (build ≥7545) |
 | Drag-and-drop — `Element#drop` (files or typed data onto a dropzone) | ✓ — geometry-free `DataTransfer` + `DragEvent` (build ≥6699). Files are handed to the browser through `DOM.setFileInputFiles` (read off disk on the Lightpanda host, like `attach_file`), so there is no payload-size ceiling in the driver |
-| Drag-and-drop — `Element#drag_to` (HTML5) | ✓ — the same DragEvent simulation Capybara's Selenium driver uses (`dragstart` → `dragenter` → `dragover` → `drop`/`dragend`, one shared `DataTransfer`, `drop_modifiers` supported). A source that isn't HTML5-draggable (Dragula, jQuery UI, jsTree) is dragged with trusted mouse input from its center to the target's; `drop_modifiers` don't reach that path yet (pass `html5: true` to force the simulation). Coordinate `drag_by` is not supported |
+| Drag-and-drop — `Element#drag_to` (HTML5) | ✓ — the same DragEvent simulation Capybara's Selenium driver uses (`dragstart` → `dragenter` → `dragover` → `drop`/`dragend`, one shared `DataTransfer`, `drop_modifiers` supported). A source that isn't HTML5-draggable (Dragula, jQuery UI, jsTree) is dragged with trusted mouse input from its center to the target's; Lightpanda 1.0.7 also honors `drop_modifiers` on this path (pass `html5: true` to force the simulation). Coordinate `drag_by` is not supported |
 | Hover — `hover` | ~ — fires `mouseover` + `mouseenter`, so JS-driven menus open. CSS `:hover` reveals can't work (see [limitations](#limits)) |
 | Windows — `current_window`, `resize_to`, `maximize` | ✓ **one window only.** `open_new_window` / `close_window` / a second tab raise `NotSupportedByDriverError` (see [limitations](#limits)) |
 
@@ -382,7 +374,8 @@ is accepted too, and is the same call as `current_window.resize_to`.
 page.driver.wait_for_network_idle(timeout: 5)  # true, or false on timeout
 page.driver.network.traffic                    # [{request_id:, url:, method:, response: …, error: …}, …]
 page.driver.network.pending_connections        # in-flight count
-page.driver.network.clear
+page.driver.network.clear_traffic              # forget traffic and the last navigation response
+page.driver.network.clear_cache                # clear the browser cache
 
 # 0.20.0+: a request is in flight until its body arrives, so a page holding
 # an EventSource open never goes idle. Allow for the stream:
@@ -490,15 +483,15 @@ The driver handles Turbo-enabled Rails apps transparently.
 | **Turbo Frames** | Native | Lazy-load (`src=`) and scoped link navigation use Turbo's existing `fetch` + `innerHTML` swap |
 | **Turbo Drive** | Native | Lightpanda's `body.replaceWith` works since v0.2.9; `#id` lookups survive the snapshot+swap pattern natively |
 | **Form submission** | Native | Clicks dispatch a real `MouseEvent` (Turbo's interceptors guard on `instanceof MouseEvent`), and Lightpanda runs the submission default action itself. The `fetch()` + `document.write()` swap the driver used to need was retired once upstream landed native form submission |
-| **Turbo Streams** | Works | Page-initiated WebSockets send `Origin`, so ActionCable's forgery check passes and `turbo-cable-stream-source` reaches `[connected]`; `<template>` + `DOMParser` + `importNode` back the stream-application path. Covered by API probes and real-app beta testing, not yet by an end-to-end Stream spec in this gem's CI |
+| **Turbo Streams** | Works | Page-initiated WebSockets send `Origin`, so ActionCable's forgery check passes and `turbo-cable-stream-source` reaches `[connected]`; `<template>` + `DOMParser` + `importNode` back the stream-application path. Exercised by the Campfire system suite in [real-app CI](#validation) |
 
 ## Known limitations { #limits }
 
-These are upstream Lightpanda limits, not driver bugs:
+Use this table to choose which tests to run in Lightpanda and which need Chromium.
 
 | Surface | Status |
 |---|---|
-| Screenshots | No compositor, so there is nothing to capture, and visual-regression comparison is out of scope. `save_screenshot` (and its `render` alias) is accepted and writes a blank image rather than raising, so Rails' screenshot-on-failure teardown doesn't bury the real failure |
+| Screenshots | `save_screenshot` (also `render`) can capture a PNG with approximate layout for failure diagnostics. Use Chromium for pixel comparisons |
 | `scroll_to` | No-op. Lightpanda tracks a scroll position but `getBoundingClientRect` isn't scroll-aware, so `:top` / `:center` / element-relative alignment have no meaning |
 | `resize` | Wired — `page.current_window.resize_to(w, h)` drives the same viewport `window_size` does. **Resize, then visit**: the cascade is fixed at parse time, so `@media` rules don't re-resolve for a document already on screen |
 | CSS `:hover` | Never matches — there is no pointer, so no hover state enters the cascade. `hover` *does* dispatch real `mouseover` + `mouseenter` events, so a menu opened by a JS listener (every Stimulus `mouseenter->` action, Floating UI, tippy) works; one revealed only by a `:hover` CSS rule does not. A dropdown that "isn't there" after `hover` is usually this |
@@ -506,29 +499,29 @@ These are upstream Lightpanda limits, not driver bugs:
 | Shadow DOM | `shadow_root` and `tag_name` on a root work, and finding inside an open shadow root works. `Node#path` doesn't cross shadow boundaries, so Capybara's `:shadow_dom` shared specs stay opted out — treat shadow DOM as usable but not certified |
 | Element geometry | `getBoundingClientRect` is synthesized, not measured — zero for non-rendered elements. So `obscured?` outside the viewport, spatial finders (`near:`, `above:`) and pixel assertions can't work |
 | `window.getComputedStyle()` | Partial — CSSOM-backed values resolve (inline styles, `<style>` + external stylesheet rules, `checkVisibility`); full cascade-resolved lookups don't |
-| Text casing and whitespace | `text` applies `text-transform: uppercase` / `lowercase`, as Chrome does. It does not apply `capitalize` or `::first-letter`, and Lightpanda ignores rules inside `@supports` and values given as `var(--x)`, so a label styled that way reads as written in the HTML. Match with a case-insensitive regexp (`text: /total due/i`). Table cells are joined by a space, as on Selenium; Cuprite returns a tab there, so compare with `normalize_ws: true` when a suite must pass on both |
-| CSS: external `<link>`, `@media`, `matchMedia` | Fetched, parsed, and evaluated against the configured `window_size` — responsive variants resolve at the width you set. What's absent is reflow, not the media query |
+| Text casing and whitespace | `text` applies `text-transform: uppercase` / `lowercase`, as Chrome does. Lightpanda 1.0.7 also applies `capitalize` and resolves custom properties for supported CSS properties. Rules inside `@supports` apply from 1.0.6. For `::first-letter`, match the underlying text with a case-insensitive regexp (`text: /total due/i`). Table cells are joined by a space, as on Selenium; Cuprite returns a tab there, so compare with `normalize_ws: true` when a suite must pass on both |
+| CSS: external `<link>`, `@media`, `matchMedia` | Fetched, parsed, and evaluated against the configured `window_size` — responsive variants resolve at the width you set. Use Chromium for pixel-accurate layout |
 | User agent | `Lightpanda/1.0` by default. `page.driver.user_agent=` overrides it until `reset!`, but a value containing `Mozilla` is refused by design — keep the device tokens, drop the prefix (see [driver API](#driver-api)). App-side bot detection that wants a `Mozilla` prefix still flags the driver; allowlist `Lightpanda` in your test environment |
 | Time zone | Per test from release 1.0.6 and nightly 12374: the Cuprite-compatible `page.command("Emulation.setTimezoneOverride", timezoneId: zone)` switches it, and `reset!` restores the process zone. Releases up to 1.0.5 ignore the command, so it raises `NotSupportedByDriverError` there; use the `timezone` driver option instead, one zone per browser process |
-| `document.execCommand` | Text commands work (`insertText`, `delete`, `forwardDelete`, `selectAll`, `insertLineBreak`, `insertParagraph`). Formatting commands (`bold`, `formatBlock`, `insertHTML`, …) return `false` and change nothing, so rich-text editor toolbars built on them can't be tested |
+| `document.execCommand` | Text commands work (`insertText`, `delete`, `forwardDelete`, `selectAll`, `insertLineBreak`, `insertParagraph`). On 1.0.7, `bold`, `italic`, `underline` and `strikeThrough` format an editable selection. Commands such as `formatBlock` and `insertHTML` still return `false` |
 | `<audio>` / `<video>` playback | No audio or video is decoded or played. From Lightpanda 1.0.6, a media element whose source is a **WAV in a `data:` URL** gets a media clock: `loadedmetadata` with its real `duration`, then, once playing, `currentTime` advancing with `timeupdate` every 250 ms, seeking through `currentTime`, and `ended` (or a wrap with `loop`), enough to test a custom player's progress bar, seek and pause. Any other source, including a file served over HTTP (mp3, mp4, a WAV asset) or a WAV with no samples, has no metadata: `play()` resolves and fires `play`/`playing`, but `duration` stays `NaN`, `currentTime` stays `0`, and `loadedmetadata`/`timeupdate`/`ended` never fire. In a test, point the player at a short silent WAV as a `data:` URL |
 | Complex Stimulus controllers | Some may not execute fully |
 
-External `<link rel="stylesheet">` files are fetched and parsed by default — the driver always passes `--load-resources stylesheet` — so linked CSS contributes to the cascade and `checkVisibility` / `getComputedStyle` reflect it. `@media`-gated duplicates (mobile/desktop CTA variants) now collapse to a single visible variant instead of raising `Capybara::Ambiguous`. Breakpoints resolve at whatever `window_size` you configure, so a suite that runs mobile-width specs can register a second driver at `[375, 812]`. The catch is that the viewport is JS-visible only: nothing reflows, so a spec that asserts on pixel-level layout, scrolling, or that an element is visually obscured can't pass here.
+External `<link rel="stylesheet">` files are fetched and parsed by default — the driver always passes `--load-resources stylesheet` — so linked CSS contributes to the cascade and `checkVisibility` / `getComputedStyle` reflect it. `@media`-gated duplicates (mobile/desktop CTA variants) now collapse to a single visible variant instead of raising `Capybara::Ambiguous`. Breakpoints resolve at whatever `window_size` you configure, so a suite that runs mobile-width specs can register a second driver at `[375, 812]`. Current releases also use the viewport to size layout boxes. Use Chromium when the assertion requires pixel accuracy.
 
 ## Validated against real apps { #validation }
 
 Capability tables are self-reported, so here is the other kind of evidence: CI
-patches ten open-source Ruby codebases to run *their own* specs on this driver,
+patches eleven open-source Ruby codebases to run *their own* specs on this driver,
 against a pinned upstream SHA, weekly and on demand.
 [The patches](https://github.com/navidemad/capybara-lightpanda/tree/main/.github/real-apps/patches)
 double as worked migration examples, Gemfile and driver-registration diff
 included.
 
-| App | Was on | Specs exercised | Examples | Known failures |
+| App | Was on | Specs exercised | Examples | Baseline failures |
 |---|---|---|---|---|
 | [forem](https://github.com/forem/forem) | Chrome (CDP) | `homepage`, `comments`, `articles`, `authentication` system specs | 228 | **0** |
-| [solidus](https://github.com/solidusio/solidus) | Selenium | all of `spec/features/admin` | 338 | 1 |
+| [solidus](https://github.com/solidusio/solidus) | Selenium | all of `spec/features/admin` | 338 | **0** |
 | [spree](https://github.com/spree/spree) | Selenium | admin: getting-started, settings, API keys, option types, customers | 40 | **0** |
 | [decidim](https://github.com/decidim/decidim) | Selenium | `accesslist`, `account` system specs | 32 | **0** |
 | [campfire](https://github.com/basecamp/once-campfire) | Selenium | the whole system suite (Minitest, ActionCable + Turbo Streams) | 27 | 1 |
@@ -537,31 +530,13 @@ included.
 | [good_job](https://github.com/bensheldon/good_job) | Cuprite | `performance`, `cleaner`, `theme` system specs | 25 | 4 |
 | [TryRuby](https://github.com/ruby/TryRuby) | Cuprite | the URL-hash playground examples (Middleman, not Rails) | 4 | **0** |
 | [alchemy_cms](https://github.com/AlchemyCMS/alchemy_cms) | Selenium (Firefox) | picture-library keyboard navigation | 2 | **0** |
+| [Advent](https://github.com/evilmartians/redprints-advent) | Cuprite | tagged system specs, including theme persistence | 14 | **0** |
 
-On the latest run (2026-11-29), 706 of 712 examples passed. The 6 failures
-are the ones in the table, and each has a confirmed cause.
-Apart from Solidus's admin features and Campfire's system suite, these are
-deliberate spec subsets, not whole suites — chosen to cover the interactive
-surface without a 40-minute job. Every known failure is catalogued in
-[`causes.yml`](https://github.com/navidemad/capybara-lightpanda/blob/main/.github/real-apps/causes.yml)
-with its mechanism, a confidence level (`confirmed` / `likely` / `unknown`) and a
-link to the upstream gap. A failure matching *no* recorded cause fails the job,
-so an unexplained regression can't hide inside an accepted baseline.
+[Advent’s December 5 run passed all 14](https://github.com/navidemad/capybara-lightpanda/actions/runs/47463298367).
 
-Read the table as a shape rather than a score. The failures that remain cluster
-onto a few root causes instead of scattering:
-
-- **No rendering engine** (good_job, 2): one spec compares rendered column
-  offsets, another computes text contrast from resolved colors.
-- **Pointer capture** (good_job, 2): the mouse reaches the chart, but its drag
-  handler needs the browser to implement `setPointerCapture`.
-- The Solidus shipment alert now passes locally. Its recorded text is available through `switch_to.alert.text` after JavaScript resumes, and `.accept` acknowledges it once.
-- **A browser timing bug** (Campfire, 1): a custom element registers too late
-  and a saved draft is lost
-  ([#4856](https://github.com/lightpanda-io/browser/issues/4856)).
-
-That's the profile to expect on your own suite too, and it's why triaging goes
-faster than a raw count suggests.
+The baseline column counts entries in the [checked-in baselines](https://github.com/navidemad/capybara-lightpanda/tree/main/.github/real-apps/baselines).
+For measured results, open the aggregate job in a [real-apps run](https://github.com/navidemad/capybara-lightpanda/actions/workflows/real-apps.yml) and check which targets ran.
+A new failing example fails its job. [The cause catalog](https://github.com/navidemad/capybara-lightpanda/blob/main/.github/real-apps/causes.yml) explains known failures, including layout and pointer capture in good_job.
 
 ## Troubleshooting { #troubleshooting }
 
@@ -575,7 +550,7 @@ faster than a raw count suggests.
 | `NoExecutionContextError` | The JS context was swapped mid-command — a child iframe navigating invalidates the main frame's context upstream. The driver retries on context re-creation and Capybara reloads the element, so persistent cases mean the page churns iframes faster than the retry window |
 | `ElementNotFound` on a menu item after `hover` | CSS `:hover` reveals nothing here. JS-driven menus do open (`mouseover` + `mouseenter` are dispatched); a `:hover`-only menu can't open. See [limitations](#limits) |
 | `ElementNotFound` on a menu item after `click` | Often the menu closed itself: a `click@window->close` listener registered up front sees the opening click bubble and closes in the same dispatch. The [dropdown example](#examples) reproduces this and the variant that works |
-| Something is slow, or hangs on one page | `LIGHTPANDA_DEBUG=1` streams raw CDP traffic to `$stdout`, and `page.driver.browser.console_logs` surfaces page-side JS errors. `page.driver.network.traffic` shows what never came back |
+| Something is slow, or hangs on one page | `LIGHTPANDA_DEBUG=1` streams raw CDP traffic to `$stdout`, and `page.driver.browser.console_logs` shows console messages. `page.driver.browser.page_errors` shows uncaught JS errors. `page.driver.network.traffic` shows what never came back |
 
 Not listed here? [Open an issue](https://github.com/navidemad/capybara-lightpanda/issues)
 with the URL or a minimal spec — beta-tagged issues are triaged within 48 h, and
@@ -591,8 +566,8 @@ covers what to include.
 | `Capybara::Lightpanda::Driver` | The Capybara driver — registers as `:lightpanda`, exposes `set_cookie` / `clear_cookies` / `remove_cookie` |
 | `Capybara::Lightpanda::Node` | DOM operations via `Runtime.callFunctionOn` with object-id binding |
 | `Capybara::Lightpanda::Cookies` | `Enumerable` over `Network.getAllCookies` (every origin in the context), plus `setCookie` / `deleteCookies` / bulk `clearBrowserCookies`, and a YAML `store` / `load` round-trip |
-| `Capybara::Lightpanda::Network` | Counts in-flight requests from `Network.requestWillBeSent` / `responseReceived` — backs `status_code`, `response_headers`, `wait_for_network_idle`, and the header overrides |
-| `lib/capybara/lightpanda/javascripts/*.js` | The injected `_lightpanda` bundle, split by concern — `turbo.js` (Turbo activity tracking) and `predicates.js` (`isVisible`, `isObscured`, `isDisabled`, `isContentEditable`, `visibleText`), wired by `attach.js` and assembled into one IIFE by `AutoScripts`, then registered once per session via `Page.addScriptToEvaluateOnNewDocument` |
+| `Capybara::Lightpanda::Network` | Counts in-flight requests from `Network.requestWillBeSent` until `loadingFinished` or `loadingFailed` — backs `status_code`, `response_headers`, `wait_for_network_idle`, and the header overrides |
+| `lib/capybara/lightpanda/javascripts/*.js` | The injected `_lightpanda` bundle, split by concern — `turbo.js` (Turbo activity tracking), `navigation.js` (main-frame navigation requests) and `predicates.js` (`isVisible`, `isObscured`, `isDisabled`, `isContentEditable`, `visibleText`), wired by `attach.js` and assembled into one IIFE by `AutoScripts`, then registered once per session via `Page.addScriptToEvaluateOnNewDocument` |
 
 The driver speaks standard CDP and its client follows [Ferrum](https://github.com/rubycdp/ferrum)'s design, so most patterns from that project translate directly. Where Lightpanda diverges from Chromium, the driver papers over it.
 

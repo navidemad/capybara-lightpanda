@@ -107,7 +107,7 @@
             <span class="btn__arrow" aria-hidden="true">↗</span>
           </a>
           <a class="btn btn--text" href="{{ "docs/#validation" | relURL }}"
-            >See it run 10 real apps →</a
+            >See the real-app tests →</a
           >
         </div>
 
@@ -118,11 +118,11 @@
           </p>
           <ul class="hero__receipts-list">
             <li class="receipt">
-              <span class="receipt__num">706<small>&thinsp;/&thinsp;712</small></span>
-              <span class="receipt__head">real-app examples pass</span>
+              <span class="receipt__num">11</span>
+              <span class="receipt__head">apps in the CI matrix</span>
               <span class="receipt__foot"
                 >Forem, Solidus, Spree, Decidim, Campfire, Mastodon, good_job and
-                three more — their own specs, in our CI</span
+                four more — their own specs, in our CI</span
               >
             </li>
             <li class="receipt">
@@ -177,7 +177,7 @@
         </h2>
         <p class="section__deck">
           <strong>capybara-lightpanda</strong> is in public beta, and we need
-          real Rails suites to find its edges. CI runs it on ten open-source
+          real Rails suites to find its edges. CI runs it on eleven open-source
           apps; yours will take paths none of them do. It costs one Gemfile
           line and one command. To go back, unset one env var.
         </p>
@@ -433,8 +433,8 @@ Work on a new branch, keep my current driver as the default, and do not post any
               <span class="pillar__tag">pure</span>
             </dt>
             <dd class="pillar__body">
-              No rendering engine, no compositor — every byte spent on what your
-              tests actually need.
+              Runs page scripts and computes approximate layout. Keep pixel
+              comparisons on a driver backed by Chromium.
             </dd>
           </div>
         </dl>
@@ -531,6 +531,8 @@ Work on a new branch, keep my current driver as the default, and do not post any
           >
         </div>
         <nav class="endrail__links" aria-label="Resources">
+          <a href="{{ "llms.txt" | relURL }}">llms.txt</a>
+          <span aria-hidden="true">·</span>
           <a href="{{ .Site.Params.github_url }}" rel="noopener">github</a>
           <span aria-hidden="true">·</span>
           <a href="{{ .Site.Params.rubygems_url }}" rel="noopener">rubygems</a>
