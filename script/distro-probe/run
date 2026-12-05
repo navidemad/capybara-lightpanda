@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -eu
+
+usage() {
+  cat <<'HELP'
+Usage: script/distro-probe/run [options] IMAGE [IMAGE ...] [-- COMMAND [ARG ...]]
+
+Start a local browser in each Linux image and click a button in a Rack app.
+A custom command runs after gem setup in place of the smoke test.
+
+  --runtime NAME      docker (default), podman, or container (Apple)
+  --platform OS/ARCH  Override the runtime's native platform, e.g. linux/arm64
+  --gem-version VER   Install a published gem instead of building this checkout
+  --browser-version V Select an upstream release or nightly
+  --binary FILE       Test a local Linux executable instead of a download
+  --workspace DIR     Mount a fixture directory read-only at /workspace
+  --bare              Skip gem setup; run COMMAND or the supplied binary’s version
+  -h, --help          Show this help
+HELP
+}
+
+die() { echo "$*" >&2; exit 2; }
+root=$(cd "$(dirname "$0")/../.." && pwd -P)
+runtime=docker
+platform=
+gem_version=
+browser_version=
+binary=
+workspace=
+bare=false
+images=()
+while (($#)); do
+  case "$1" in
+    --) shift; break ;;
+    --bare) bare=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --runtime|--platform|--gem-version|--browser-version|--binary|--workspace)
+      [[ -n ${2:-} && $2 != -* ]] || die "Missing value for $1"
+      case "$1" in
+        --runtime) runtime=$2 ;;
+        --platform) platform=$2 ;;
+        --gem-version) gem_version=$2 ;;
+        --browser-version) browser_version=$2 ;;
+        --binary) binary=$2 ;;
+        --workspace) workspace=$2 ;;
+      esac
+      shift 2 ;;
+    -*) die "Unknown option: $1" ;;
+    *) images+=("$1"); shift ;;
+  esac
+done
+(("${#images[@]}")) || { usage >&2; exit 2; }
+case "$runtime" in docker|podman|container) ;; *) die "Unsupported runtime: $runtime" ;; esac
+command -v "$runtime" >/dev/null || die "Cannot find $runtime on PATH"
+[[ -z $binary || -z $browser_version ]] || die "Choose either --binary or --browser-version"
+
+args=(run --rm -v "$root:/source:ro" --entrypoint /bin/sh)
+[[ -z $platform ]] || args+=(--platform "$platform")
+[[ -z $gem_version ]] || args+=(-e "PROBE_GEM_VERSION=$gem_version")
+[[ -z $browser_version ]] || args+=(-e "LIGHTPANDA_VERSION=$browser_version")
+if [[ $bare == true ]]; then
+  [[ -z $gem_version && -z $browser_version ]] || die "--bare skips gem and browser downloads"
+  [[ -n $binary || $# -gt 0 ]] || die "--bare needs a command or --binary"
+  args+=(-e PROBE_BARE=1)
+fi
+if [[ -n $workspace ]]; then
+  workspace=$(cd "$workspace" && pwd -P)
+  args+=(-v "$workspace:/workspace:ro")
+fi
+if [[ -n $binary ]]; then
+  [[ -f $binary && -x $binary ]] || die "Expected an executable file: $binary"
+  binary=$(cd "$(dirname "$binary")" && pwd -P)/$(basename "$binary")
+  args+=(-v "$binary:/probe-browser:ro" -e LIGHTPANDA_PATH=/probe-browser)
+fi
+if (($#)) && [[ -t 0 && -t 1 ]]; then args+=(-it); fi
+
+result=0
+for image in "${images[@]}"; do
+  echo "==> $image (${platform:-native}, $runtime)"
+  if "$runtime" "${args[@]}" "$image" /source/script/distro-probe/setup.sh "$@"; then
+    echo "PASS $image"
+  else
+    status=$?
+    echo "FAIL $image (exit $status)" >&2
+    if ((result == 0)); then result=$status; fi
+  fi
+done
+exit "$result"

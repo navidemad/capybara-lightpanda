@@ -82,6 +82,8 @@ To test against a real Rails app, add `gem "capybara-lightpanda", path: "../capy
 
 Keep real-app application code and assertions intact when fixing migration failures. Make compatibility changes in the gem or the upstream browser.
 
+For Linux loader, libc or distro-specific browser failures, use [the distro probe](script/distro-probe/README.md) to compare images with a local Capybara session or a supplied browser build.
+
 To reproduce a real-apps CI failure locally, use the boot harness rather than setting the app up by hand: `script/real-app/boot.sh <target>` then `script/real-app/spec.sh <target> <spec> -e "<example>"`. It ports `.github/workflows/real-apps.yml` step for step (reading the matrix out of it, so it can't drift), captures `console_logs` + `network.traffic` per failing example, and names the `causes.yml` entry the failure matches. See `script/real-app/README.md`.
 
 For the Advent target, load the SQLite test schema directly. On a fresh database
