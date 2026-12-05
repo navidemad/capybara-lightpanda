@@ -69,6 +69,18 @@ Two things follow from that, and both surprise people:
   (VCR/WebMock), fetch the binary first, from `bin/setup` and from a CI step:
   `bundle exec capybara-lightpanda install`.
 
+### Linux browser requirements { #linux-runtime }
+
+The official Lightpanda 1.0.7 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
+Debian 12 (Bookworm) ships 2.36, so its x86_64 image meets the requirement.
+For arm64, run the browser on Debian 13 (Trixie) or Ubuntu 24.04.
+Check the browser host with `uname -m` and `getconf GNU_LIBC_VERSION`.
+
+If the Rails image must stay on Bookworm arm64, run the browser in a compatible
+container and configure the driver with `ws_url`. The browser must be able to
+reach the Capybara test server. See the [external browser setup](#external-browser)
+and [upstream’s architecture requirements](https://github.com/lightpanda-io/browser/pull/4333).
+
 ## Configuration { #configuration }
 
 ```ruby
