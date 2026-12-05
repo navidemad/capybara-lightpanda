@@ -496,11 +496,9 @@ module Capybara
       # Shells the floor check out to the binary. The ws_url path can't — see
       # Browser#check_remote_version, which feeds the same parser from CDP.
       def check_minimum_version(binary_path)
-        stdout, = Open3.capture3(binary_path, "version")
+        version = Binary.executable_version!(binary_path)
         @version, @nightly_build, @release =
-          self.class.check_version!(stdout) { Binary.update_hint(binary_path) }
-      rescue Errno::ENOENT
-        # Binary not runnable — let attempt_start handle it
+          self.class.check_version!(version) { Binary.update_hint(binary_path) }
       end
 
       def attempt_start(binary_path)
