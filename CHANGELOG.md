@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.23.0] - 2026-12-05
+
+### Added
+
+- Register startup scripts with `init_scripts` or `add_init_script` to run them before application JavaScript on each new document.
+- Drive coordinate-based mouse drags and clear the browser cache or recorded network traffic through the browser API.
+
+### Changed
+
+- The default browser download is Lightpanda 1.0.7. The gem now requires websocket-driver 0.9.1 or later and concurrent-ruby 1.3.7 or later.
+- Download objects can be used as file paths, and download settings accept Ferrum’s options.
+
+### Fixed
+
+- Visible-element queries exclude fully transparent controls.
+- When the browser executable cannot start, the error includes the loader diagnostic so you can identify missing system libraries.
+- Recorded plain alerts can be acknowledged after JavaScript resumes, including through `dismiss_modal`.
+
 ## [0.22.1] - 2026-11-29
 
 ### Fixed
