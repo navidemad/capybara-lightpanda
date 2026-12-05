@@ -50,7 +50,7 @@ jobs:
           # spec_dir = directory rspec runs from. May differ from work_dir —
           #            Solidus bundles from the umbrella Gemfile at root but
           #            runs admin specs from backend/.
-          # Advent's shim-free spike opts in seven whole files (13 examples).
+          # Run the spike’s 13 opted-in examples plus theme persistence (1.0.7+).
           # Load the schema directly: db:prepare seeds demo users in test.
           - name: advent
             repo: evilmartians/redprints-advent

@@ -7,3 +7,10 @@ index a3d4669..2566420 100644
 -  gem "capybara-lightpanda", require: false
 +  gem "capybara-lightpanda", path: "__CAPYBARA_LIGHTPANDA_PATH__", require: false
  end
+diff --git a/spec/system/theme_spec.rb b/spec/system/theme_spec.rb
+--- a/spec/system/theme_spec.rb
++++ b/spec/system/theme_spec.rb
+@@ -3,2 +3,2 @@
+-describe "Theme" do
++describe "Theme", :lightpanda do
+   let(:user) { create(:user) }
