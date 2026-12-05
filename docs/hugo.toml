@@ -19,4 +19,9 @@ noClasses = false
 style = "github"
 
 [outputs]
-home = ["HTML"]
+home = ["HTML", "LLMS"]
+
+[outputFormats.LLMS]
+mediaType = "text/plain"
+baseName = "llms"
+isPlainText = true

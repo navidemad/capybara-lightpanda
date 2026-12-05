@@ -12,10 +12,11 @@ bin/website        # repo root — runs `mise exec -- hugo server --disableFastR
 
 ## Layout
 
-- `hugo.toml` — site config. `disableKinds` strips taxonomy/RSS; the sitemap is kept for search engines. The home output is `home = ["HTML"]`. `markup.goldmark.renderer.unsafe = true` is required so the inline HTML in `content/_index.md` renders.
+- `hugo.toml` — site config. `disableKinds` strips taxonomy/RSS; the sitemap is kept for search engines. The home outputs are HTML and the [agent index](https://navidemad.github.io/capybara-lightpanda/llms.txt).
 - `content/_index.md` — front matter only. The homepage has no markdown body: every section lives in `layouts/index.html`. The page has two chapters, Try (`#join-beta`) and Why (`#why`); the chapter index at the bottom of the file must list them in document order, because the scroll-spy assumes it.
 - `content/docs.md` — the documentation page, rendered at `/docs/` through `_default/single.html` and linked from `nav.html` (both the "Docs" link and the "Install" CTA, which targets `docs/#install`). It is the only place install/config/API reference lives — keep it in sync with `lib/`, and cross-check `#pinning` against `Process::MINIMUM_NIGHTLY_BUILD` / `MINIMUM_RELEASE` whenever the floor moves.
-- `layouts/index.html` — the entire homepage (hero, why, start, beta, footer, chapter index). All page-level JS lives inline at the bottom of this file. **One file, ~1200 lines** — that's intentional, not tech debt to clean up.
+- `layouts/home.llms.txt` — builds the topic index and a Markdown file for each level-two heading in `content/docs.md`. Keep explicit heading IDs stable so published topic URLs stay valid.
+- `layouts/index.html` — the entire homepage (hero, why, start, beta, footer, chapter index). All page-level JS lives inline at the bottom of this file. **One file** — that's intentional, not tech debt to clean up.
 - `layouts/partials/head.html` — meta + Google Fonts preconnect + SCSS pipeline (dart-sass → minify+fingerprint in prod).
 - `layouts/partials/nav.html` — top nav.
 - `layouts/_default/single.html` + `_markup/render-{heading,table}.html` — markdown rendering hooks (anchor links on headings, wrapped tables).
