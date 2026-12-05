@@ -582,6 +582,21 @@ describe Capybara::Lightpanda::Driver do
       refute_predicate session.find(:css, "#hidden-display-class", visible: false), :visible?
     end
 
+    it "excludes transparent controls from visible matches but keeps them available to explicit DOM queries" do
+      session.execute_script(<<~JS)
+        const style = document.createElement('style');
+        style.textContent = '.transparent-container {opacity:0}';
+        document.head.append(style);
+        document.body.insertAdjacentHTML('beforeend',
+          '<div class="transparent-container"><button>Hidden action</button></div>' +
+          '<button style="opacity:0">Hidden action</button><button style="opacity:0.5">Readable action</button>');
+      JS
+
+      assert_empty session.all(:button, "Hidden action", wait: 0)
+      assert_equal 2, session.all(:button, "Hidden action", visible: :all).size
+      assert session.has_button?("Readable action")
+    end
+
     it "treats inline style=visibility:hidden as not visible" do
       refute_predicate session.find(:css, "#hidden-visibility-inline", visible: false), :visible?
     end
