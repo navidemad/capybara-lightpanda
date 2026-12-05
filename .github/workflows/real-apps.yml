@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       targets:
-        description: "Comma-separated list of targets (forem,solidus,spree,decidim,mastodon,alonetone,campfire,goodjob,tryruby,alchemycms) or 'all'"
+        description: "Comma-separated list of targets (forem,solidus,spree,decidim,mastodon,alonetone,campfire,goodjob,tryruby,alchemycms,advent) or 'all'"
         default: "all"
         type: string
   schedule:
@@ -50,6 +50,18 @@ jobs:
           # spec_dir = directory rspec runs from. May differ from work_dir —
           #            Solidus bundles from the umbrella Gemfile at root but
           #            runs admin specs from backend/.
+          # Advent's shim-free spike opts in seven whole files (13 examples).
+          # Load the schema directly: db:prepare seeds demo users in test.
+          - name: advent
+            repo: evilmartians/redprints-advent
+            sha: df1b05c2d8097afb7a1e35ccb397e6d4fefd434f
+            ruby: "4.0.10"
+            node: ""
+            work_dir: "."
+            spec_dir: "."
+            db_create: true
+            pre_spec: "bundle exec rails assets:precompile"
+            spec: "spec/system --tag lightpanda"
           - name: forem
             repo: forem/forem
             sha: 3a22391a6d83ee1fda6a185799c86dcb76800318

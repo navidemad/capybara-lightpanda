@@ -41,7 +41,7 @@ module Capybara
       #
       # INVARIANT: never below Process::MINIMUM_RELEASE (binary_test pins it),
       # or a fresh install would download a binary the driver then refuses.
-      DEFAULT_VERSION = "1.0.6"
+      DEFAULT_VERSION = "1.0.7"
 
       # required_version value (or LIGHTPANDA_VERSION) that opts back into the
       # rolling `nightly` tag.
@@ -196,6 +196,23 @@ module Capybara
           status.success? ? stdout.strip : nil
         rescue Errno::ENOENT
           nil
+        end
+
+        # Used when reporting readiness. Preserve loader diagnostics (for
+        # example, an unavailable glibc symbol) before checking the version floor.
+        def executable_version!(path)
+          stdout, stderr, status = Open3.capture3(path, "version")
+          unless status.success?
+            reason = stderr.strip
+            raise BinaryError, "#{path} version failed (#{status}): #{reason.empty? ? stdout.strip : reason}"
+          end
+
+          version = stdout.strip
+          raise BinaryError, "#{path} version returned empty output" if version.empty?
+
+          version
+        rescue SystemCallError => e
+          raise BinaryError, "Cannot execute #{path} version: #{e.message}"
         end
 
         # Downloads into a sibling temp file and renames it into place only
