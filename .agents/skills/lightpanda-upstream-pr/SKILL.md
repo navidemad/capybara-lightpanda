@@ -371,7 +371,7 @@ Push the branch and open the PR. The PR body **must** contain a literal `Closes 
 
 GitHub recognizes any of: `Closes`, `closes`, `Close`, `Fixes`, `fixes`, `Resolves`, `resolves`, plus the past-tense variants. Pick **`Closes`** for consistency across all our PRs.
 
-### 8a. Push and create
+### 8a. Prepare, review, and publish
 
 Stage the PR body the same way as the issue body — use the `Write` tool to put it at `/tmp/<id>-pr-body.md`, then pass `--body-file`. Heredoc invocations get tripped by local hooks; `--body-file` survives them and makes re-publish a single command.
 
@@ -381,6 +381,19 @@ git status                                     # confirm only intended files (no
 git diff --stat                                # confirm reasonable surface
 git add <specific files>                       # NEVER `git add -A` — the repro dir is local-only
 git commit                                     # use commit message template in references/templates.md — body MUST include "Closes #<issue-num>"
+```
+
+**Independent review before publication.** For every upstream PR, once the patch is committed and the draft body and test output are ready, start a fresh read-only reviewer who did not implement the fix. Give them the issue, worktree, base and head revisions, draft body, and recorded repro, test and performance output. Ask them to inspect the full base-to-head diff and answer:
+
+1. Which plausible input or event order could still produce incorrect behavior?
+2. Which claim in the draft goes beyond what the recorded evidence demonstrates?
+3. Where could the change multiply work or memory, and would the chosen workload expose it?
+
+For each finding, request a file and symbol or exact draft claim, the consequence, and the smallest check that could confirm it. A reviewer who finds no actionable issue can say so. Wait for the review before publishing. If no independent reviewer is available, keep the draft local and report the pending review.
+
+The author verifies findings against the code or a focused check, fixes confirmed defects, reruns affected checks, and updates the draft to reflect the evidence. Request a second independent pass only if the response materially redesigns the patch. Publish the reviewed result after resolving the findings.
+
+```bash
 git push -u origin fix-<id>-<slug>             # if origin is your fork; on a two-remote setup substitute fork (see Step 2's "Remote naming")
 
 # Sanity-check the prepared PR body BEFORE invoking gh pr create:

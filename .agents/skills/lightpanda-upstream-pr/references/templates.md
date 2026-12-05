@@ -354,9 +354,13 @@ A value change such as `block` → `inline-block` can stand on its own. Add a ta
 
 ### When to include `## Performance`
 
-Add this section when the change could materially affect a repeated operation, allocation, retained memory, or I/O, or when the PR claims a performance improvement. Identify what pays the cost and how often: once per document, per node, or on every style read, for example.
+The implementing agent answers three questions when a patch could materially affect runtime, memory or I/O, or when it claims a speedup. Omit the section when there is no material performance question.
 
-Use the cheapest check that answers the review question. For a larger packed struct, report bytes per entry before and after. For a hot traversal, compare the same representative input on the base and patch, using the same build mode and machine. Give the fixture or command, input size, metric and units. For timings, report the number of runs and their spread when variation matters. If runtime impact is unmeasured, say so and describe the extra work and what determines its size. Omit the section when there is no material performance question.
+1. **What pays, and how often?** Identify the operation, allocation or retained data and its frequency. An allocation per navigation and one per style read have different costs.
+2. **What is the cheapest check that answers the question?** For a packed struct, compare bytes per entry. For a repeated traversal, exercise the same reads at increasing row sizes on the base and patch. Keep the machine and build mode fixed. Give the fixture or command, input sizes, metric and units. For timings, include the run count and spread.
+3. **What conclusion does the evidence support?** State the observed change for that workload. If runtime impact is unmeasured, describe the extra work and what determines its size. Keep broader claims within the limits of the measurement.
+
+Bring in a performance specialist only when designing or interpreting the measurement needs specialist judgment: for example, the workload's representativeness is disputed, noise obscures the effect, or a hot-path decision depends on distinguishing competing explanations. Give the specialist the decision to resolve, the workload and any existing results. The author incorporates the supported conclusion into the draft before independent review.
 
 Do **not** mention `capybara-lightpanda` or the wishlist by name. The fix should stand on its own merits — Lightpanda is a browser used by many clients, and naming one downstream consumer biases reviewers. Refer to "downstream CDP clients" generically if context demands.
 
