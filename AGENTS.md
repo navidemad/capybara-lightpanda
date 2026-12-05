@@ -84,6 +84,14 @@ Keep real-app application code and assertions intact when fixing migration failu
 
 To reproduce a real-apps CI failure locally, use the boot harness rather than setting the app up by hand: `script/real-app/boot.sh <target>` then `script/real-app/spec.sh <target> <spec> -e "<example>"`. It ports `.github/workflows/real-apps.yml` step for step (reading the matrix out of it, so it can't drift), captures `console_logs` + `network.traffic` per failing example, and names the `causes.yml` entry the failure matches. See `script/real-app/README.md`.
 
+For the Advent target, load the SQLite test schema directly. On a fresh database
+`db:prepare` also seeds demo users and questions, which collide with the specs'
+usernames and publication dates. If running checkouts side by side, give each
+Thruster server its own HTTP/Puma and broadcast ports, and point the test
+`websocket_url` in `config/anycable.yml` at that checkout's HTTP port. An
+incorrect URL can connect to another checkout and fail only cross-session
+broadcast assertions (verified 2026-12).
+
 ## Reference: Ferrum Gem
 
 When implementing new CDP features or improving existing ones, refer to [Ferrum](https://github.com/rubycdp/ferrum) (Ruby CDP client for Chrome) for design inspiration — especially for API patterns, error handling, and Capybara driver conventions. However, always adapt for Lightpanda's constraints: missing CDP methods, unreliable events, async navigation, and crash recovery. Never blindly copy Ferrum patterns that assume Chrome behavior (e.g., synchronous `Page.navigate`, `Page.reload`, `getAllCookies`).
