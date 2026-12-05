@@ -50,7 +50,7 @@ jobs:
           # spec_dir = directory rspec runs from. May differ from work_dir —
           #            Solidus bundles from the umbrella Gemfile at root but
           #            runs admin specs from backend/.
-          # Run the spike’s 13 opted-in examples plus theme persistence (1.0.7+).
+          # Run every original Advent system example against Lightpanda.
           # Load the schema directly: db:prepare seeds demo users in test.
           - name: advent
             repo: evilmartians/redprints-advent
@@ -61,7 +61,8 @@ jobs:
             spec_dir: "."
             db_create: true
             pre_spec: "bundle exec rails assets:precompile"
-            spec: "spec/system --tag lightpanda"
+            spec: "spec/system"
+            strict_causes: true
           - name: forem
             repo: forem/forem
             sha: 3a22391a6d83ee1fda6a185799c86dcb76800318
