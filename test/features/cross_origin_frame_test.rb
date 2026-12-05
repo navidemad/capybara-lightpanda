@@ -54,6 +54,16 @@ describe "Capybara::Lightpanda within a cross-origin frame" do
     end
   end
 
+  it "moves the native pointer onto a field in the child viewport" do
+    session.within_frame("input-frame") do
+      field = session.find(:css, "#frame-input")
+      field.execute_script("this.onmouseenter = e => { this.dataset.entered = e.isTrusted; };")
+      field.hover
+
+      assert_equal "true", field["data-entered"]
+    end
+  end
+
   it "runs scripts in the frame, with arguments found in it" do
     session.within_frame("versioned-frame") do
       assert_equal "Frame v1", session.evaluate_script("document.title")
