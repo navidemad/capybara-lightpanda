@@ -169,16 +169,14 @@ module Capybara
         dispatch_click(mouse_event_options(keys, detail: 2), options)
       end
 
-      # A real pointer entering an element fires `mouseover` (bubbling) AND
-      # `mouseenter` (non-bubbling), in that order. Dispatching only `mouseover`
-      # silently no-ops the `mouseenter->menu#open` Stimulus idiom and the
-      # Floating UI / tippy-style menus built on it — the dominant hover-menu
-      # pattern in Rails apps — so fire both. CSS `:hover` still reveals nothing
-      # (upstream tracks no pointer state); test/features/hover_test.rb pins
-      # both halves.
       def hover
-        driver.browser.prepare_user_input
-        call(HOVER_JS)
+        browser = driver.browser
+        browser.prepare_user_input
+        call("function() { this.scrollIntoViewIfNeeded(); }")
+        # CDP returns the quad in the top-level viewport, including iframe offsets.
+        quad = browser.page_command("DOM.getContentQuads", objectId: @remote_object_id).fetch("quads").first
+        browser.mouse.move(x: (quad[0] + quad[4]) / 2.0, y: (quad[1] + quad[5]) / 2.0)
+        nil
       end
 
       # Kept as a deliberate no-op despite upstream now tracking scroll position
@@ -752,18 +750,6 @@ module Capybara
           }
         JS
       end
-
-      # `mouseenter` carries `bubbles: false` per spec — it is dispatched on the
-      # target only, not walked up the ancestor chain the way a real pointer
-      # would. That covers the handler-on-the-hovered-element case (every
-      # Stimulus `mouseenter->` action) and stops short of emulating pointer
-      # geometry we don't have.
-      HOVER_JS = <<~JS
-        function() {
-          this.dispatchEvent(new MouseEvent('mouseover', {bubbles: true, cancelable: true}));
-          this.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false, cancelable: true}));
-        }
-      JS
 
       # We dispatch a `MouseEvent` (not a generic `Event`) because Turbo's link
       # and form interceptors guard with `event instanceof MouseEvent` before
