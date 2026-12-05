@@ -403,7 +403,10 @@ Update the draft with the observed results. If the fixes materially redesign the
 ```bash
 test -z "$(git status --porcelain)" || { echo "Uncommitted changes after verification"; exit 1; }
 test "$(git rev-parse HEAD)" = "$tested_head" || { echo "HEAD changed after verification"; exit 1; }
-git push origin "$tested_head:refs/heads/fix-<id>-<slug>" || exit 1  # use the fork remote from Step 2
+branch=$(git symbolic-ref --short HEAD) || exit 1
+fork_remote=fork  # use origin if it points to your personal fork (Step 2)
+fork_owner=$(gh repo view "$(git remote get-url "$fork_remote")" --json owner --jq .owner.login) || exit 1
+git push "$fork_remote" "${tested_head}:refs/heads/${branch}" || exit 1
 
 # Sanity-check the prepared PR body BEFORE invoking gh pr create:
 # - contains "Closes #<actual issue number from Step 7>" (not "<issue-num>" placeholder)
@@ -412,7 +415,7 @@ git push origin "$tested_head:refs/heads/fix-<id>-<slug>" || exit 1  # use the f
 grep -E "Closes #[0-9]+" /tmp/<id>-pr-body.md || { echo "MISSING Closes line — abort"; exit 1; }
 
 gh pr create --repo lightpanda-io/browser \
-  --base main \
+  --base main --head "${fork_owner}:${branch}" \
   --title "<title>" \
   --body-file /tmp/<id>-pr-body.md
 ```
