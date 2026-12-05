@@ -362,6 +362,12 @@ The implementing agent answers three questions when a patch could materially aff
 
 Bring in a performance specialist only when designing or interpreting the measurement needs specialist judgment: for example, the workload's representativeness is disputed, noise obscures the effect, or a hot-path decision depends on distinguishing competing explanations. Give the specialist the decision to resolve, the workload and any existing results. The author incorporates the supported conclusion into the draft before independent review.
 
+#### When a benchmark shows a slowdown
+
+1. **Check what each revision did.** Keep the original base-to-PR result and record the observable outcome on each build. If the base skipped work, add a control on the same fixture that produces the patched outcome. For example, assign the known caret endpoint, explicitly focus and restore the known dialog target, or call `togglePopover()` after the same click. Assert the selection, focus sequence or toggle events the workload depends on.
+2. **Locate the extra work.** Compare the control with the feature and profile the affected path if attribution is unclear. State what the control bypasses, such as discovering a target. If the API path or timing method differs, explain what the comparison can establish. Avoid assigning the whole difference to one operation. If equivalent behavior cannot be reproduced, report that limit.
+3. **Confirm a candidate before pushing it.** Compare the PR head before optimization with the candidate using the original benchmark. Keep the fixture, input sizes, timing boundaries, build mode and machine fixed. Assert equivalent outcomes, warm up both builds and alternate run order. Report the revisions, median paired change, spread and how many pairs improved. If noise obscures the result, repeat the original workload. Push the optimization only when that benchmark shows a reproducible gain on the affected workload and its controls support the conclusion. If results remain mixed across runs or input sizes, keep the existing code and record the experiment in the PR.
+
 Do **not** mention `capybara-lightpanda` or the wishlist by name. The fix should stand on its own merits — Lightpanda is a browser used by many clients, and naming one downstream consumer biases reviewers. Refer to "downstream CDP clients" generically if context demands.
 
 ---
