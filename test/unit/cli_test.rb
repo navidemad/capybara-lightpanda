@@ -29,6 +29,7 @@ describe Capybara::Lightpanda::CLI do
   it "installs the requested version and reports where it landed" do
     Capybara::Lightpanda::Binary.expects(:install).with(force: false).returns("/cache/lightpanda-9.9.9")
 
+    Capybara::Lightpanda::Binary.expects(:executable_version!).with("/cache/lightpanda-9.9.9").returns("9.9.9")
     assert_equal 0, run_cli("install", "9.9.9")
     assert_equal "9.9.9", Capybara::Lightpanda::Binary.required_version
     assert_includes @out.string, "/cache/lightpanda-9.9.9"
@@ -37,7 +38,23 @@ describe Capybara::Lightpanda::CLI do
   it "passes --force through so a cached binary is replaced" do
     Capybara::Lightpanda::Binary.expects(:install).with(force: true).returns("/cache/lightpanda")
 
+    Capybara::Lightpanda::Binary.expects(:executable_version!).with("/cache/lightpanda").returns("1.0.6")
     assert_equal 0, run_cli("install", "--force")
+  end
+
+  it "shows the loader failure during provisioning and diagnosis on an incompatible host" do
+    path = Capybara::Lightpanda::Binary.install_path
+    File.write(path, "#!/bin/sh\necho 'GLIBC_2.38 not found' >&2\nexit 1\n")
+    File.chmod(0o755, path)
+
+    %w[install version].each do |command|
+      @err.truncate(0)
+      @err.rewind
+      assert_equal 1, run_cli(command)
+      assert_includes @err.string, path
+      assert_includes @err.string, "GLIBC_2.38 not found"
+      assert_empty @out.string
+    end
   end
 
   it "exits 1 with the reason when the download fails" do

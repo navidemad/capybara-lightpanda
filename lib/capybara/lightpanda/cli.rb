@@ -82,14 +82,14 @@ module Capybara
 
       def install
         path = Binary.install(force: @force)
-        @out.puts("Lightpanda #{Binary.current_version || Binary.required_version} ready at #{path}")
+        @out.puts("Lightpanda #{Binary.executable_version!(path)} ready at #{path}")
       end
 
       def version_command
-        version = Binary.current_version
-        raise BinaryNotFoundError, "no cached Lightpanda binary at #{Binary.install_path}" unless version
+        path = Binary.install_path
+        raise BinaryNotFoundError, "no cached Lightpanda binary at #{path}" unless File.exist?(path)
 
-        @out.puts(version)
+        @out.puts(Binary.executable_version!(path))
       end
 
       # Everything after `report` is the test command, flags included, so it

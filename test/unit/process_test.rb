@@ -220,7 +220,8 @@ describe Capybara::Lightpanda::Process do
 
   describe "#check_minimum_version" do
     it "accepts a nightly build at the floor" do
-      Open3.stubs(:capture3).with("/bin/lp", "version").returns(["Lightpanda nightly.#{floor}\n", "", nil])
+      Open3.stubs(:capture3).with("/bin/lp",
+                                  "version").returns(["Lightpanda nightly.#{floor}\n", "", stub(success?: true)])
 
       process.send(:check_minimum_version, "/bin/lp")
 
@@ -229,7 +230,7 @@ describe Capybara::Lightpanda::Process do
     end
 
     it "accepts dev builds — locally compiled trees use the same build counter" do
-      Open3.stubs(:capture3).returns(["Lightpanda dev.99999\n", "", nil])
+      Open3.stubs(:capture3).returns(["Lightpanda dev.99999\n", "", stub(success?: true)])
 
       process.send(:check_minimum_version, "/bin/lp")
 
@@ -237,7 +238,7 @@ describe Capybara::Lightpanda::Process do
     end
 
     it "rejects builds below the floor with the tailored update hint" do
-      Open3.stubs(:capture3).returns(["Lightpanda nightly.6352\n", "", nil])
+      Open3.stubs(:capture3).returns(["Lightpanda nightly.6352\n", "", stub(success?: true)])
       Capybara::Lightpanda::Binary.stubs(:update_hint).returns("brew update && brew upgrade lightpanda")
 
       error = assert_raises(Capybara::Lightpanda::BinaryError) do
@@ -254,7 +255,7 @@ describe Capybara::Lightpanda::Process do
     # the nightly floor — leaving the rolling `nightly` tag as the only
     # installable version and making reproducible CI impossible.
     it "accepts a tagged release at the floor" do
-      Open3.stubs(:capture3).returns(["#{release_floor}\n", "", nil])
+      Open3.stubs(:capture3).returns(["#{release_floor}\n", "", stub(success?: true)])
 
       process.send(:check_minimum_version, "/bin/lp")
 
@@ -263,7 +264,7 @@ describe Capybara::Lightpanda::Process do
     end
 
     it "accepts a tagged release above the floor" do
-      Open3.stubs(:capture3).returns(["9.9.9\n", "", nil])
+      Open3.stubs(:capture3).returns(["9.9.9\n", "", stub(success?: true)])
 
       process.send(:check_minimum_version, "/bin/lp")
 
@@ -271,7 +272,7 @@ describe Capybara::Lightpanda::Process do
     end
 
     it "rejects a tagged release below the floor" do
-      Open3.stubs(:capture3).returns(["0.3.4\n", "", nil])
+      Open3.stubs(:capture3).returns(["0.3.4\n", "", stub(success?: true)])
       Capybara::Lightpanda::Binary.stubs(:update_hint).returns("hint")
 
       error = assert_raises(Capybara::Lightpanda::BinaryError) do
@@ -284,7 +285,7 @@ describe Capybara::Lightpanda::Process do
     # "1.0.4-rc1.<git rev-list --count>+<hash>". Before this branch an RC fell
     # through both patterns and raised "too old" even when newer than the floor.
     it "accepts a release candidate at the floor and exposes its build counter" do
-      Open3.stubs(:capture3).returns(["1.0.4-rc1.#{floor}+1b60dcc7a\n", "", nil])
+      Open3.stubs(:capture3).returns(["1.0.4-rc1.#{floor}+1b60dcc7a\n", "", stub(success?: true)])
 
       process.send(:check_minimum_version, "/bin/lp")
 
@@ -298,7 +299,7 @@ describe Capybara::Lightpanda::Process do
     # the binary is. A high semver with an old counter is still too old.
     it "rejects a release candidate below the floor even when its semver is above MINIMUM_RELEASE" do
       below = floor.segments.first - 1
-      Open3.stubs(:capture3).returns(["9.9.9-rc1.#{below}+1b60dcc7a\n", "", nil])
+      Open3.stubs(:capture3).returns(["9.9.9-rc1.#{below}+1b60dcc7a\n", "", stub(success?: true)])
       Capybara::Lightpanda::Binary.stubs(:update_hint).returns("hint")
 
       error = assert_raises(Capybara::Lightpanda::BinaryError) do
@@ -314,7 +315,7 @@ describe Capybara::Lightpanda::Process do
       malformed = ["1.0.4-rc1", "1.0.4-rc.99999+1b60dcc7a", "1.0.4-rc1.99999",
                    "1.0.4-rcX.99999+1b60dcc7a", "garbage 1.0.4-rc1.99999+1b60dcc7a",]
       malformed.each do |raw|
-        Open3.stubs(:capture3).returns(["#{raw}\n", "", nil])
+        Open3.stubs(:capture3).returns(["#{raw}\n", "", stub(success?: true)])
 
         assert_raises(Capybara::Lightpanda::BinaryError, "expected #{raw.inspect} to be rejected") do
           process.send(:check_minimum_version, "/bin/lp")
@@ -348,19 +349,18 @@ describe Capybara::Lightpanda::Process do
     end
 
     it "rejects versions it cannot parse — never assume an unknown build is new enough" do
-      Open3.stubs(:capture3).returns(["weird-version-string\n", "", nil])
+      Open3.stubs(:capture3).returns(["weird-version-string\n", "", stub(success?: true)])
       Capybara::Lightpanda::Binary.stubs(:update_hint).returns("hint")
 
       assert_raises(Capybara::Lightpanda::BinaryError) { process.send(:check_minimum_version, "/bin/lp") }
       assert_nil process.nightly_build
     end
 
-    it "lets ENOENT through silently — attempt_start surfaces unrunnable binaries" do
-      Open3.stubs(:capture3).raises(Errno::ENOENT)
-
-      process.send(:check_minimum_version, "/missing/lp")
-
-      assert_nil process.nightly_build
+    it "names the failing executable when the configured path cannot run" do
+      error = assert_raises(Capybara::Lightpanda::BinaryError) do
+        process.send(:check_minimum_version, "/missing/lp")
+      end
+      assert_includes error.message, "/missing/lp"
     end
   end
 
