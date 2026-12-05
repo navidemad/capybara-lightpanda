@@ -391,10 +391,19 @@ git commit                                     # use commit message template in 
 
 For each finding, request a file and symbol or exact draft claim, the consequence, and the smallest check that could confirm it. A reviewer who finds no actionable issue can say so. Wait for the review before publishing. If no independent reviewer is available, keep the draft local and report the pending review.
 
-The author verifies findings against the code or a focused check, fixes confirmed defects, reruns affected checks, and updates the draft to reflect the evidence. Request a second independent pass only if the response materially redesigns the patch. Publish the reviewed result after resolving the findings.
+Verify each finding and commit any resulting code and test changes. Capture the candidate commit before rerunning affected checks in the clean upstream worktree:
 
 ```bash
-git push -u origin fix-<id>-<slug>             # if origin is your fork; on a two-remote setup substitute fork (see Step 2's "Remote naming")
+tested_head=$(git rev-parse HEAD)
+test -z "$(git status --porcelain)" || { echo "Commit pending changes before verification"; exit 1; }
+```
+
+Update the draft with the observed results. If the fixes materially redesign the patch, give the independent reviewer that commit and evidence. Resolve any further findings the same way. Before publishing, confirm the verified commit is still current. If either check fails, repeat verification on the intended commit.
+
+```bash
+test -z "$(git status --porcelain)" || { echo "Uncommitted changes after verification"; exit 1; }
+test "$(git rev-parse HEAD)" = "$tested_head" || { echo "HEAD changed after verification"; exit 1; }
+git push origin "$tested_head:refs/heads/fix-<id>-<slug>" || exit 1  # use the fork remote from Step 2
 
 # Sanity-check the prepared PR body BEFORE invoking gh pr create:
 # - contains "Closes #<actual issue number from Step 7>" (not "<issue-num>" placeholder)
