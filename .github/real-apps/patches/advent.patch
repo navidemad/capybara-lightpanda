@@ -1,0 +1,9 @@
+diff --git a/Gemfile b/Gemfile
+index a3d4669..2566420 100644
+--- a/Gemfile
++++ b/Gemfile
+@@ -164,3 +164,3 @@
+   gem "cuprite"
+-  gem "capybara-lightpanda", require: false
++  gem "capybara-lightpanda", path: "__CAPYBARA_LIGHTPANDA_PATH__", require: false
+ end
