@@ -113,7 +113,7 @@ These are browser-level limitations of Lightpanda itself, not bugs in the gem. W
 
 - **Failure screenshots** — the browser can produce a PNG with approximate layout. Rerun the example in Chromium to diagnose painting, overlap or stacking.
 - **Visual regression / pixel tests** — use Chromium for pixel comparisons.
-- **Scroll, pixel geometry, full `getComputedStyle`** — geometry and the cascade are partial. Release 1.0.7 resolves CSS custom properties such as `display: var(--x)`. Capybara’s `scroll_to` is a no-op, and a click can reach a control under an overlay. Keep those assertions on Chromium.
+- **Scroll, pixel geometry, full `getComputedStyle`** — geometry and the cascade are partial. Release 1.0.7 resolves CSS custom properties such as `display: var(--x)`. Capybara’s `scroll_to(element)` uses native scrolling. Pixel alignment is approximate, and a click can reach a control under an overlay. Keep those assertions on Chromium.
 - **Service Workers, SharedWorker** — not implemented; Web Worker support is partial ([lightpanda#2017](https://github.com/lightpanda-io/browser/issues/2017)).
 - **WebAuthn / passkeys** — not implemented.
 - **`drag_by`** — `drag_to` follows the pointer for libraries that aren't HTML5 (Dragula, jQuery UI, jsTree), and Lightpanda 1.0.7 honors held modifier keys during the drag. HTML5 `Element#drop` (dropping files or data onto a dropzone) works since `0.6.0`.

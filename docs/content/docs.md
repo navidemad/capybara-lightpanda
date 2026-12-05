@@ -492,7 +492,7 @@ Use this table to choose which tests to run in Lightpanda and which need Chromiu
 | Surface | Status |
 |---|---|
 | Screenshots | `save_screenshot` (also `render`) can capture a PNG with approximate layout for failure diagnostics. Use Chromium for pixel comparisons |
-| `scroll_to` | No-op. Lightpanda tracks a scroll position but `getBoundingClientRect` isn't scroll-aware, so `:top` / `:center` / element-relative alignment have no meaning |
+| `scroll_to` | Passing an element calls its native `scrollIntoView`. Alignment depends on the browser version and its approximate layout. Coordinate and named-position scrolling and offsets are unsupported |
 | `resize` | Wired — `page.current_window.resize_to(w, h)` drives the same viewport `window_size` does. **Resize, then visit**: the cascade is fixed at parse time, so `@media` rules don't re-resolve for a document already on screen |
 | CSS `:hover` | Never matches — there is no pointer, so no hover state enters the cascade. `hover` *does* dispatch real `mouseover` + `mouseenter` events, so a menu opened by a JS listener (every Stimulus `mouseenter->` action, Floating UI, tippy) works; one revealed only by a `:hover` CSS rule does not. A dropdown that "isn't there" after `hover` is usually this |
 | Tabs and windows | One window per session. `open_new_window` / `close_window` raise `NotSupportedByDriverError` and `switch_to_window` raises `NoSuchPageError` — upstream serves a single target per CDP connection ([browser#1962](https://github.com/lightpanda-io/browser/issues/1962)). Drive a second page in its own Capybara session |
