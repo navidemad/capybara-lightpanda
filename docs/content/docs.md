@@ -101,8 +101,8 @@ end
 ### Choosing the browser version { #pinning }
 
 Each version of the gem downloads one Lightpanda release: the one it was
-validated against (1.0.6 for this version). It lands in its own
-version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.6`) and is never
+validated against (1.0.7 for this version). It lands in its own
+version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.7`) and is never
 refreshed on age, so the browser changes only when you upgrade the gem. Cache
 that directory in CI and the browser is as reproducible as your `Gemfile.lock`.
 
@@ -111,7 +111,7 @@ To run something else, name it:
 ```ruby
 # spec/support/capybara.rb · or test/support/capybara.rb
 Capybara::Lightpanda::Binary.configure do |binary|
-  binary.required_version = "1.0.6"     # a tag from lightpanda-io/browser/releases
+  binary.required_version = "1.0.7"     # a tag from lightpanda-io/browser/releases
   # binary.required_version = "nightly" # the rolling nightly, refreshed every 24 hours
 end
 ```
@@ -497,9 +497,9 @@ These are upstream Lightpanda limits, not driver bugs:
 | Text casing and whitespace | `text` applies `text-transform: uppercase` / `lowercase`, as Chrome does. It does not apply `capitalize` or `::first-letter`, and Lightpanda ignores rules inside `@supports` and values given as `var(--x)`, so a label styled that way reads as written in the HTML. Match with a case-insensitive regexp (`text: /total due/i`). Table cells are joined by a space, as on Selenium; Cuprite returns a tab there, so compare with `normalize_ws: true` when a suite must pass on both |
 | CSS: external `<link>`, `@media`, `matchMedia` | Fetched, parsed, and evaluated against the configured `window_size` — responsive variants resolve at the width you set. What's absent is reflow, not the media query |
 | User agent | `Lightpanda/1.0` by default. `page.driver.user_agent=` overrides it until `reset!`, but a value containing `Mozilla` is refused by design — keep the device tokens, drop the prefix (see [driver API](#driver-api)). App-side bot detection that wants a `Mozilla` prefix still flags the driver; allowlist `Lightpanda` in your test environment |
-| Time zone | Per test from release 1.0.6 (the default download) and nightly 12374: the Cuprite-compatible `page.command("Emulation.setTimezoneOverride", timezoneId: zone)` switches it, and `reset!` restores the process zone. Releases up to 1.0.5 ignore the command, so it raises `NotSupportedByDriverError` there; use the `timezone` driver option instead, one zone per browser process |
+| Time zone | Per test from release 1.0.6 and nightly 12374: the Cuprite-compatible `page.command("Emulation.setTimezoneOverride", timezoneId: zone)` switches it, and `reset!` restores the process zone. Releases up to 1.0.5 ignore the command, so it raises `NotSupportedByDriverError` there; use the `timezone` driver option instead, one zone per browser process |
 | `document.execCommand` | Text commands work (`insertText`, `delete`, `forwardDelete`, `selectAll`, `insertLineBreak`, `insertParagraph`). Formatting commands (`bold`, `formatBlock`, `insertHTML`, …) return `false` and change nothing, so rich-text editor toolbars built on them can't be tested |
-| `<audio>` / `<video>` playback | No audio or video is decoded or played. From Lightpanda 1.0.6 (the default download), a media element whose source is a **WAV in a `data:` URL** gets a media clock: `loadedmetadata` with its real `duration`, then, once playing, `currentTime` advancing with `timeupdate` every 250 ms, seeking through `currentTime`, and `ended` (or a wrap with `loop`), enough to test a custom player's progress bar, seek and pause. Any other source, including a file served over HTTP (mp3, mp4, a WAV asset) or a WAV with no samples, has no metadata: `play()` resolves and fires `play`/`playing`, but `duration` stays `NaN`, `currentTime` stays `0`, and `loadedmetadata`/`timeupdate`/`ended` never fire. In a test, point the player at a short silent WAV as a `data:` URL |
+| `<audio>` / `<video>` playback | No audio or video is decoded or played. From Lightpanda 1.0.6, a media element whose source is a **WAV in a `data:` URL** gets a media clock: `loadedmetadata` with its real `duration`, then, once playing, `currentTime` advancing with `timeupdate` every 250 ms, seeking through `currentTime`, and `ended` (or a wrap with `loop`), enough to test a custom player's progress bar, seek and pause. Any other source, including a file served over HTTP (mp3, mp4, a WAV asset) or a WAV with no samples, has no metadata: `play()` resolves and fires `play`/`playing`, but `duration` stays `NaN`, `currentTime` stays `0`, and `loadedmetadata`/`timeupdate`/`ended` never fire. In a test, point the player at a short silent WAV as a `data:` URL |
 | Complex Stimulus controllers | Some may not execute fully |
 
 External `<link rel="stylesheet">` files are fetched and parsed by default — the driver always passes `--load-resources stylesheet` — so linked CSS contributes to the cascade and `checkVisibility` / `getComputedStyle` reflect it. `@media`-gated duplicates (mobile/desktop CTA variants) now collapse to a single visible variant instead of raising `Capybara::Ambiguous`. Breakpoints resolve at whatever `window_size` you configure, so a suite that runs mobile-width specs can register a second driver at `[375, 812]`. The catch is that the viewport is JS-visible only: nothing reflows, so a spec that asserts on pixel-level layout, scrolling, or that an element is visually obscured can't pass here.

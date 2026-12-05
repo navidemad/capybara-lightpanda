@@ -34,7 +34,7 @@ If your test helpers call `Capybara.use_default_driver` (a common pattern in
 setup/teardown blocks), gate `Capybara.default_driver` the same way too —
 otherwise those blocks silently switch you back to your old driver mid-suite.
 
-**The browser version is tied to the gem version.** Each gem release downloads the Lightpanda release it was validated against into a version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.6`), never refreshes it on age, and fetches the next one when you upgrade the gem. Cache that directory in CI. To run another release, or the rolling nightly (which moves daily and isn't archived), set it yourself:
+**The browser version is tied to the gem version.** Each gem release downloads the Lightpanda release it was validated against into a version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.7`), never refreshes it on age, and fetches the next one when you upgrade the gem. Cache that directory in CI. To run another release, or the rolling nightly (which moves daily and isn't archived), set it yourself:
 
 ```ruby
 Capybara::Lightpanda::Binary.required_version = "nightly"  # or a tag from lightpanda-io/browser/releases
@@ -111,15 +111,15 @@ The gem's default `:lightpanda` registration reads this configuration, so `Capyb
 
 These are browser-level limitations of Lightpanda itself, not bugs in the gem. Where the driver can't do something it raises `Capybara::NotSupportedByDriverError` so you can `skip` cleanly.
 
-- **Real screenshots** — Lightpanda has no compositor. `page.save_screenshot` writes a blank image instead of raising, so screenshot-on-failure hooks keep working.
-- **Visual regression / pixel tests** — same reason.
-- **Scroll, pixel geometry, full `getComputedStyle`** — no layout engine. `@media` / `matchMedia` *do* work and evaluate against the `window_size` you configure; what's missing is reflow, so `getBoundingClientRect` stays synthetic.
+- **Failure screenshots** — the browser can produce a PNG with approximate layout. Rerun the example in Chromium to diagnose painting, overlap or stacking.
+- **Visual regression / pixel tests** — use Chromium for pixel comparisons.
+- **Scroll, pixel geometry, full `getComputedStyle`** — geometry and the cascade are partial. Release 1.0.7 resolves CSS custom properties such as `display: var(--x)`. Capybara’s `scroll_to` is a no-op, and a click can reach a control under an overlay. Keep those assertions on Chromium.
 - **Service Workers, SharedWorker** — not implemented; Web Worker support is partial ([lightpanda#2017](https://github.com/lightpanda-io/browser/issues/2017)).
 - **WebAuthn / passkeys** — not implemented.
 - **`drag_by`, and modifier keys on a pointer drag** — `drag_to` follows the pointer for libraries that aren't HTML5 (Dragula, jQuery UI, jsTree), but Lightpanda's mouse input doesn't carry held modifier keys yet. HTML5 `Element#drop` (dropping files or data onto a dropzone) works since `0.6.0`.
 - **JS dialogs fired outside Capybara's modal wrappers** — the gem pre-arms the dialog response before the triggering action, so `accept_confirm` / `dismiss_confirm` / `accept_prompt` & co. work, including the JS-side `confirm`/`prompt` return values. A dialog that opens *outside* one of those wrappers is auto-dismissed by Lightpanda.
 - **UA-based bot detection in your app** — Lightpanda identifies as `Lightpanda/1.0` and refuses any user agent containing `Mozilla`, by design, so the gem can't disguise it as Chrome. App code that gates signup, listens, or tracking on a browser-looking user agent will route the driver down the bot path — alonetone's `PreventAbuse` concern was the first real sighting. Allowlist `Lightpanda` (or skip the UA check) in your app's test environment. Device detection is different: `page.driver.user_agent = "Lightpanda/1.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile"` is accepted, and the `browser` and `device_detector` gems read it as an iPhone.
-- **Formatting through `document.execCommand`** (`bold`, `formatBlock`, `insertHTML`, …) — returns `false`. Text commands such as `insertText` work.
+- **Rich-text editing** — 1.0.7 can apply `execCommand("bold")` to an editable selection. Test the specific commands your editor uses. For a test of appending content, place the selection with the Selection API; exercise native caret keys on Chromium.
 - **`<audio>` / `<video>` from a real file** — nothing is decoded or played. Only a WAV in a `data:` URL gets a media clock (`duration`, `timeupdate`, `ended`, on Lightpanda 1.0.6); any other source keeps `duration` at `NaN` and `currentTime` at `0`.
 
 A clean way to skip those in a mixed suite:
