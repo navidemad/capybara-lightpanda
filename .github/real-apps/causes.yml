@@ -109,14 +109,6 @@ advent-editor-caret:
   patterns:
     - '^\./spec/system/replies_spec\.rb # .*\nexpected to find text "Inertia Rails \(just released!\)" in .*\(just released!\)Inertia Rails'
 
-advent-scroll-position:
-  confidence: confirmed
-  summary: >-
-    After the editor attaches the image, scrolling to Save leaves window.scrollY
-    at zero. The first scroll assertion stops the example before submission.
-  patterns:
-    - '^\./spec/system/replies_spec\.rb # Replies user can post a reply with an image\nexpected `0\.positive\?` to be truthy, got false$'
-
 advent-dialog-focus:
   confidence: likely
   summary: >-

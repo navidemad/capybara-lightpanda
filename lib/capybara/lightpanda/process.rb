@@ -187,7 +187,7 @@ module Capybara
       # Network.enable idempotent (the gem never hit it — the Notification is
       # per-BrowserContext and Network#enable's @enabled guard means one enable
       # per context), and build 8305 (#3048) derives scrollWidth/scrollHeight
-      # from element content (the gem keeps scroll as a no-op either way).
+      # from element content.
       # PR #2664 (Emulation.setDeviceMetricsOverride, build 7556) is subsumed:
       # Browser#set_viewport calls it on every create_page to honor the
       # `window_size` option. Note the override only reached
