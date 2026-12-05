@@ -203,8 +203,12 @@ module Capybara
         def executable_version!(path)
           stdout, stderr, status = Open3.capture3(path, "version")
           unless status.success?
-            reason = stderr.strip
-            raise BinaryError, "#{path} version failed (#{status}): #{reason.empty? ? stdout.strip : reason}"
+            reason = stderr.strip.empty? ? stdout.strip : stderr.strip
+            if reason.match?(/GLIBC_\d+\.\d+['’]? not found/)
+              reason += "\nUse a host with the required glibc, or connect via ws_url to a compatible browser. " \
+                        "See https://navidemad.github.io/capybara-lightpanda/docs/#linux-runtime"
+            end
+            raise BinaryError, "#{path} version failed (#{status}): #{reason}"
           end
 
           version = stdout.strip

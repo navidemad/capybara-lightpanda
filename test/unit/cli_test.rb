@@ -53,6 +53,7 @@ describe Capybara::Lightpanda::CLI do
       assert_equal 1, run_cli(command)
       assert_includes @err.string, path
       assert_includes @err.string, "GLIBC_2.38 not found"
+      assert_includes @err.string, "ws_url"
       assert_empty @out.string
     end
   end
