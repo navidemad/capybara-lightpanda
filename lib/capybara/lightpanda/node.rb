@@ -172,9 +172,18 @@ module Capybara
       def hover
         browser = driver.browser
         browser.prepare_user_input
-        call("function() { this.scrollIntoViewIfNeeded(); }")
-        # CDP returns the quad in the top-level viewport, including iframe offsets.
-        quad = browser.page_command("DOM.getContentQuads", objectId: @remote_object_id).fetch("quads").first
+        visible = call(<<~JS)
+          function() {
+            if (!this.checkVisibility({visibilityProperty: true})) return false;
+            this.scrollIntoViewIfNeeded();
+            return true;
+          }
+        JS
+        raise MouseEventFailed.new(self, "Cannot hover a hidden element") unless visible
+
+        quad = hover_quad(browser)
+        raise MouseEventFailed.new(self, "Cannot find coordinates for hover") unless quad
+
         browser.mouse.move(x: (quad[0] + quad[4]) / 2.0, y: (quad[1] + quad[5]) / 2.0)
         nil
       end
@@ -424,6 +433,17 @@ module Capybara
       end
 
       private
+
+      # CDP quads include iframe offsets. The floor can return a zero-size
+      # quad when the element lost its box between the visibility check and CDP.
+      def hover_quad(browser)
+        quads = browser.page_command("DOM.getContentQuads", objectId: @remote_object_id).fetch("quads")
+        quads.find { |quad| quad[0] != quad[4] || quad[1] != quad[5] }
+      rescue BrowserError => e
+        raise unless e.code == -32_000 && e.message == "Could not compute content quads."
+
+        nil
+      end
 
       POINTER_DRAG_STEPS = 5
       CDP_MODIFIER_BITS = { "alt" => 1, "ctrl" => 2, "meta" => 4, "shift" => 8 }.freeze

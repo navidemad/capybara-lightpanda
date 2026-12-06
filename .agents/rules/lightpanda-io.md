@@ -12,14 +12,14 @@ Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Source reviewed 2
 
 ## CDP commands used by the gem
 
-All **38 distinct literal commands** below are admitted in 1.0.7, nightly 12925 and main 12927. The 14 Zig-emitted events and two V8 inspector events still have their emission paths. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
+All **39 distinct literal commands** below are admitted in 1.0.7, nightly 12925 and main 12927. The 14 Zig-emitted events and two V8 inspector events still have their emission paths. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
 
 **Multi-target CDP (#3945, in the floor):** per-page state lives on a `Target` (up to 16 per context, all closed by `disposeBrowserContext`), each its own inspector context group. `target_id` still equals the root frame id (`target.zig#id.toFrameId`), which `browser.rb#subscribe_to_navigation` relies on.
 
 | Domain | Commands |
 |---|---|
 | Browser | `setDownloadBehavior` |
-| DOM | `describeNode`, `setFileInputFiles` |
+| DOM | `describeNode`, `getContentQuads`, `setFileInputFiles` |
 | Emulation | `setDeviceMetricsOverride`, `setUserAgentOverride` |
 | Input | `dispatchKeyEvent`, `dispatchMouseEvent`, `insertText` |
 | LP | `configureLoading`, `handleJavaScriptDialog`, `version`, `waitUntil` |
@@ -58,7 +58,7 @@ DOM.getDocument              DOM.resolveNode
 DOM.getBoxModel (real getBoundingClientRect geometry; Chrome's error under display:none from #4684, 12280)
 DOM.scrollIntoViewIfNeeded
 DOM.performSearch            DOM.getSearchResults        DOM.discardSearchResults
-DOM.getContentQuads          DOM.requestChildNodes
+DOM.requestChildNodes
 DOM.getFrameOwner            DOM.getOuterHTML            DOM.requestNode
 Input.dispatchTouchEvent
 Input.setInterceptDrags      Input.dispatchDragEvent (#4228, 11246; external text drag only, no files or native dragstart)
@@ -170,7 +170,7 @@ Nightly 12925 (12735–12925). Source audit and targeted macOS arm64 probes.
 - ResizeObserver handles viewport resize through CDP (#4918, 12762), and `<link rel>` is a keyword list (#4921, 12791). Web Locks drops pending requests when their realm navigates away (#4821, 12780).
 - Flex items position on wrapped rows with per-line heights (#4865, 12799); flex grow still distributes space across the row. Hit testing honors overflow clips (#4915, 12801). An element's scroll moves its contents, and `scrollIntoView`/CDP `DOM.scrollIntoViewIfNeeded` scroll ancestor containers (#4928, 12840). `scrollIntoView` honors block alignment and container inline alignment. Verified center alignment in a nested scroller on 12925 (1.0.7 left its scrollTop at 0). Keep the HTML5 drag centering helper for the floor.
 - `--experimental-features computedstyle` enables broader, inherited stylesheet reads and variable resolution in `getComputedStyle` (#4935, 12854). The gem enables this flag on eligible nightlies (#393). One stylesheet color read returned its authored RGB with the flag and default black without it on 12925. Color assertions involving shorthands and geometry still need case-specific verification.
-- `:has()` specificity excludes its generated anchor (#4982, 12915). CSS `:hover` matches the native pointer target and its flat-tree ancestors, including a containing iframe (#4984, 12925). Verified that `driver.browser.mouse.move` reveals an ancestor's CSS tooltip on 12925. `Node#hover` still sends synthetic events and leaves the tooltip hidden.
+- `:has()` specificity excludes its generated anchor (#4982, 12915). CSS `:hover` matches the native pointer target and its flat-tree ancestors, including a containing iframe (#4984, 12925). Verified that `driver.browser.mouse.move` reveals an ancestor's CSS tooltip on 12925. `Node#hover` moves the native pointer using the target's CDP content quad. A hidden target or missing quad raises `MouseEventFailed` so Capybara can retry.
 - A non-empty HTTP media source gets a simulated five-second timeline and metadata events (#4983, 12913). Playback advances the simulated clock to `ended`. Embedded WAV data keeps its measured duration.
 - XHR honors `overrideMimeType` charsets and uses the document charset for document responses (#4907/#4909/#4908, 12742/12751/12817). In-flight `abort()` dispatches its events at DONE, then resets to UNSENT. Aborting after completion resets the response without redispatching events (#4959, 12908).
 

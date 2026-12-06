@@ -29,6 +29,23 @@ describe "Capybara::Lightpanda::Node#hover" do
     assert_equal "mouseenter-fired", session.find(:css, "#enter_log").text
   end
 
+  it "waits for a hidden target to become visible and delivers a trusted hover" do
+    session.execute_script(<<~JS)
+      const button = document.getElementById("outside");
+      button.hidden = true;
+      button.addEventListener("mouseenter", event => { button.dataset.entered = event.isTrusted; });
+    JS
+    button = session.find_button("Outside", visible: :all)
+    refute button.visible?
+
+    session.using_wait_time(2) do
+      session.execute_script('setTimeout(() => { document.getElementById("outside").hidden = false; }, 300);')
+      button.hover
+    end
+
+    assert_equal "true", button["data-entered"]
+  end
+
   it "brings an offscreen control into reach before moving the pointer" do
     session.execute_script(<<~JS)
       document.body.innerHTML = '<div style="height:3000px"></div><button>Save</button>';
