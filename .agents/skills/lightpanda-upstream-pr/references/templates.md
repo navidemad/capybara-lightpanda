@@ -9,7 +9,7 @@ Sections:
 - [Reproducer skeleton (Step 6)](#reproducer-skeleton-step-6) — `repro.js` + `repro.sh` with the non-default `chrome-remote-interface` config Lightpanda needs
 - [Issue body (Step 7)](#issue-body-step-7) — bug report with broken-vs-expected sequence diagrams
 - [Commit message (Step 8)](#commit-message-step-8) — area-prefixed, includes `Closes #<n>`
-- [PR description (Step 8)](#pr-description-step-8) — fix-pathway flowchart, test summary
+- [PR description (Step 8)](#pr-description-step-8) — review question, observed evidence, and relevant performance costs
 - [Final report to user (Step 9)](#final-report-to-user-step-9) — what shipped, what's next
 
 ---
@@ -333,51 +333,40 @@ Match the project's commit style — check `git log --oneline -20` for examples.
 
 ## PR description (Step 8)
 
+Lead with the observable behavior. When the maintainer needs to decide a compatibility or performance trade-off, put the question and its consequence in the opening. Use exact API and symbol names so the description is searchable.
+
 ````markdown
-## What
+<Trigger, previous result, and patched result in one or two sentences.>
 
-<one-paragraph: the bug + the fix, in CDP/browser-spec terms>
+Closes #<issue-num>
 
-Closes #<issue-num>.
+## Change
 
-## Root cause
+<Identify the code path and the decision that changes. Cite the relevant spec where it explains the choice.>
 
-<which Zig function, which control flow path, what was missing — three or four sentences max>
+## Evidence
 
-```mermaid
-flowchart LR
-    A[<entry point: CDP method or JS API>] --> B[<old broken path>]
-    B --> C[<wrong outcome>]
-    style B fill:#fdd,color:#000
-    style C fill:#fdd,color:#000
-```
-
-## Fix
-
-<what changed in code — bullet list, two or three items>
-
-- `src/<file>.zig` — `<function>`: <one-line>
-- `src/<file>.zig` — `<function>`: <one-line>
-
-```mermaid
-flowchart LR
-    A[<entry point>] --> B[<new path>]
-    B --> C[<correct outcome>]
-    style B fill:#dfd,color:#000
-    style C fill:#dfd,color:#000
-```
-
-## Test
-
-- **Unit test**: `<file:test name>` — fails on `main`, passes with this commit.
-- **Reproducer**: the `repro.sh` from #<issue-num> exits 1 on `main`, exits 0 with this commit. <one-sentence summary of what the script asserts>.
-
-## Notes
-
-<any caveats, deliberate scope limits, or follow-up issues to file>
+- <Named regression or linked issue probe, same input> — baseline: <observed result>; patched: <observed result>.
+- <Additional control or integration result, if useful. Identify the platform or companion patches it required.>
 ````
 
-Diagrams are not optional. They cut review time dramatically when the reviewer is doing surgery on engine code they didn't write.
+A value change such as `block` → `inline-block` can stand on its own. Add a table for platform-dependent results or one diagram when branches or event order would be hard to follow in prose. Report suite totals after the targeted observation. If a probe ran on only one revision, say which one.
+
+### When to include `## Performance`
+
+The implementing agent answers three questions when a patch could materially affect runtime, memory or I/O, or when it claims a speedup. Omit the section when there is no material performance question.
+
+1. **What pays, and how often?** Identify the operation, allocation or retained data and its frequency. An allocation per navigation and one per style read have different costs.
+2. **What is the cheapest check that answers the question?** For a packed struct, compare bytes per entry. For a repeated traversal, exercise the same reads at increasing row sizes on the base and patch. Keep the machine and build mode fixed. Give the fixture or command, input sizes, metric and units. For timings, include the run count and spread.
+3. **What conclusion does the evidence support?** State the observed change for that workload. If runtime impact is unmeasured, describe the extra work and what determines its size. Keep broader claims within the limits of the measurement.
+
+Bring in a performance specialist only when designing or interpreting the measurement needs specialist judgment: for example, the workload's representativeness is disputed, noise obscures the effect, or a hot-path decision depends on distinguishing competing explanations. Give the specialist the decision to resolve, the workload and any existing results. The author incorporates the supported conclusion into the draft before independent review.
+
+#### When a benchmark shows a slowdown
+
+1. **Check what each revision did.** Keep the original base-to-PR result and record the observable outcome on each build. If the base skipped work, add a control on the same fixture that produces the patched outcome. For example, assign the known caret endpoint, explicitly focus and restore the known dialog target, or call `togglePopover()` after the same click. Assert the selection, focus sequence or toggle events the workload depends on.
+2. **Locate the extra work.** Compare the control with the feature and profile the affected path if attribution is unclear. State what the control bypasses, such as discovering a target. If the API path or timing method differs, explain what the comparison can establish. Avoid assigning the whole difference to one operation. If equivalent behavior cannot be reproduced, report that limit.
+3. **Confirm a candidate before pushing it.** Compare the PR head before optimization with the candidate using the original benchmark. Keep the fixture, input sizes, timing boundaries, build mode and machine fixed. Assert equivalent outcomes, warm up both builds and alternate run order. Report the revisions, median paired change, spread and how many pairs improved. If noise obscures the result, repeat the original workload. Push the optimization only when that benchmark shows a reproducible gain on the affected workload and its controls support the conclusion. If results remain mixed across runs or input sizes, keep the existing code and record the experiment in the PR.
 
 Do **not** mention `capybara-lightpanda` or the wishlist by name. The fix should stand on its own merits — Lightpanda is a browser used by many clients, and naming one downstream consumer biases reviewers. Refer to "downstream CDP clients" generically if context demands.
 

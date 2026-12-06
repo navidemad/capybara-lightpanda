@@ -1,6 +1,6 @@
 ---
 name: lightpanda-upstream-pr
-description: Drive a single upstream Lightpanda contribution end-to-end — pick one item from this skill's references/upstream-wishlist.md (Section A bug or Section B missing method), verify it's still broken on current nightly, locate the Zig code in /Users/navid/code/upstream/browser, implement the fix with a Zig test, build a self-contained reproducer (Lightpanda + CDP only — never Ruby/Capybara), file a GitHub issue first with mermaid sequence diagrams of broken-vs-expected flow and the runnable repro script, then open a linked PR (`Closes #<issue>`) with mermaid flowcharts of the old-vs-new code path. Always issue first, then PR — never PR alone. Audience for issue/PR is a Zig browser engineer who is NOT familiar with Ruby, Rails, Capybara, RSpec, or Turbo — never use framework names; describe behavior in CDP/HTML-spec terms. Use this skill when the user says "fix A63 upstream", "tackle the next Lightpanda bug", "open a PR for the scrollIntoView bug", "implement B21 upstream", "file an issue and PR for the setTimezoneOverride gap", "send the form.submit fix to lightpanda-io". Do NOT use for gem-side code changes (those edit /Users/navid/code/personal/capybara-lightpanda — different repo) or for general upstream reconnaissance (that's the sync-upstream skill). Section C items (no rendering, no compositor) are out of scope and the skill should refuse them.
+description: Drive a single upstream Lightpanda contribution end-to-end — pick one item from this skill's references/upstream-wishlist.md (Section A bug or Section B missing method), verify it's still broken on current nightly, locate the Zig code in /Users/navid/code/upstream/browser, implement the fix with a Zig test, build a self-contained reproducer (Lightpanda + CDP only — never Ruby/Capybara), file a GitHub issue first with mermaid sequence diagrams of broken-vs-expected flow and the runnable repro script, then open a linked PR (`Closes #<issue>`) with observed before/after evidence and performance costs where relevant. Always issue first, then PR — never PR alone. Audience for issue/PR is a Zig browser engineer who is NOT familiar with Ruby, Rails, Capybara, RSpec, or Turbo — never use framework names; describe behavior in CDP/HTML-spec terms. Use this skill when the user says "fix A63 upstream", "tackle the next Lightpanda bug", "open a PR for the scrollIntoView bug", "implement B21 upstream", "file an issue and PR for the setTimezoneOverride gap", "send the form.submit fix to lightpanda-io". Do NOT use for gem-side code changes (those edit /Users/navid/code/personal/capybara-lightpanda — different repo) or for general upstream reconnaissance (that's the sync-upstream skill). Section C items (no rendering, no compositor) are out of scope and the skill should refuse them.
 ---
 
 # Lightpanda Upstream PR
@@ -32,7 +32,7 @@ Hard rules:
 
 - **Never reproduce a bug with a Ruby/Capybara/RSpec test.** Reproducers must run with only Lightpanda + a CDP client the maintainer can run in 30 seconds: `curl` over websocket, a tiny Node script using `chrome-remote-interface`, or `lightpanda fetch` against a static HTML file. A Rails or Capybara repro is opaque — they can't run it without a Ruby toolchain they don't have.
 - **Never describe behavior in framework terms.** Don't say "Capybara's `click_link` calls `Page.navigate` and then…" — say "a CDP client sending `Page.navigate` then awaiting the `Page.loadEventFired` event observes…". CDP semantics and HTML/DOM spec citations are universal; framework names aren't. Same for Turbo Drive — describe the actual DOM mutation pattern (`document.body.innerHTML = …; document.body.replaceWith(newBody)`) rather than naming the library.
-- **Mermaid diagrams are required, not optional.** Every issue gets a sequence diagram of the broken vs. expected CDP/event flow. Every PR gets a flowchart of the old (broken) vs. new (fixed) code path. They cut review time dramatically when the reviewer is doing surgery on engine code they didn't write — a 10-line diagram replaces a paragraph of prose.
+- Issues show broken and expected event flows in two sequence diagrams. In the PR, choose the smallest view that explains the change: a value pair for a fallback, a table for platform differences, or a flowchart for branching or event order. State the observable result in plain Markdown so readers can follow it without rendering a diagram.
 - **Cite the spec, not the consumer.** When stating expected behavior, link to: HTML Living Standard section, CDP protocol reference (`https://chromedevtools.github.io/devtools-protocol/`), or Chrome's source if the spec is silent. Never "because Capybara expects…".
 - **Reproducer must be self-contained**: one `repro.html` + one `repro.sh` (or `repro.js`). No `bundle install`, no `gem install`, no `Gemfile`. If you need Node, declare the exact one-liner: `npm install --no-save chrome-remote-interface` and inline the script.
 
@@ -67,8 +67,7 @@ Section A bugs > Section B missing methods, generally — bugs have clearer "wan
 - **Opening a PR without an issue first.** Always file the issue (Step 7) before the PR (Step 8). An orphan PR has no place to record the reproducer cleanly and gives the maintainer no chance to weigh in on approach before code review.
 - **Opening a PR without a `Closes #<n>` line.** The PR body MUST include the literal text `Closes #<issue-num>` referencing the Step 7 issue. This wires up GitHub's auto-close on merge. Without it, the issue stays open after the PR merges and someone has to remember to close it manually — which never happens. Step 8d verifies GitHub actually parsed the link via `gh pr view ... --json closingIssuesReferences`. If that returns empty, the PR body is wrong and must be edited before continuing.
 - **Pasting a Ruby/Capybara/RSpec reproducer into the issue.** The maintainer can't run it. Reproducers are CDP + HTML only — see Step 6. If you can't reduce the bug to a CDP-only repro, the bug isn't isolated enough to fix yet.
-- **Skipping mermaid diagrams.** Issue and PR both require diagrams (sequence diagram for the issue, flowchart for the PR). They're not decoration — they're the fastest way for a Zig engineer to understand a bug they didn't write.
-- **Filing the issue or PR without visually verifying the rendering.** After every `gh issue create` and `gh pr create`, navigate to the URL with the Playwright MCP and confirm mermaid diagrams render as graphs (not as `mermaid` code blocks), code fences are intact, `Closes #<n>` is hyperlinked, and the body reads cleanly. See `references/visual-verification.md`. Steps 7c and 8e are mandatory, not optional.
+- **Filing the issue or PR without visually verifying the rendering.** After every `gh issue create` and `gh pr create`, inspect the URL using the visual verification checklist and confirm mermaid diagrams render as graphs (not as `mermaid` code blocks), code fences are intact, `Closes #<n>` is hyperlinked, and the body reads cleanly. See `references/visual-verification.md`. Steps 7c and 8d are mandatory, not optional.
 - **Re-filing an item we already filed.** If `gh pr list` (Step 1b) returns an open PR by us for this item, report status and stop — don't open a duplicate.
 - **Branching off a stale `main`.** Every session that enters `/Users/navid/code/upstream/browser` MUST `git checkout main && git pull origin main` before creating the fix branch — even if the repo "looks fine" or you were on `main` recently. Upstream moves fast; stale-base branches conflict and miss fixes. Step 2 enforces this; never skip it.
 - **Hand-injecting `mise exec --` or `$V8` is not your job.** Zig 0.17.1 is pinned in `~/.config/mise/config.toml` globally, so plain `zig` in any shell (including non-interactive agent shells) resolves to the mise-pinned binary. Never pass `-Dprebuilt_v8_path=…` either: `build.zig` picks up the archive `make download-v8` cached, and an explicit path overrides that tag-keyed lookup. Just write `zig build check` / `zig build test`. See "Local build & test commands" below.
@@ -108,7 +107,7 @@ Run these checks in order. Each one cross-references an existing Step in this fi
 6. **Toggle-off proves the test exercises the fix.** `git checkout main -- <production-file>`, re-run the targeted test, confirm it fails. Restore with `git checkout HEAD -- <production-file>`. See Step 4a's two-pattern bullet.
 7. **Full suite has no NEW failures.** `zig build test`. Cross-reference any failures against the "Known-flaky-on-macOS tests" list; only investigate failures NOT on that list.
 8. **End-to-end reproducer.** Build the local debug binary if missing (`zig build`), then `LIGHTPANDA_BIN=<worktree>/zig-out/bin/lightpanda bash repro/<dir>/repro.sh` exits 0. See Step 6c.
-9. **Issue + PR body content.** `gh issue view <n> --json body --jq .body > /tmp/issue.txt` and same for PR. Audit per `references/visual-verification.md`: 2 mermaid diagrams (sequence in issue, flowchart in PR), CSS/HTML/CDP spec citation, no Ruby/Capybara/gem leak, no wishlist-ID leak, `Closes #<n>` literal text in PR body. See Steps 7a/7c and 8b/8d.
+9. **Issue + PR body content.** `gh issue view <n> --json body --jq .body > /tmp/issue.txt` and same for PR. Audit per `references/visual-verification.md`: both issue sequence diagrams and a PR Evidence section with observed outcomes, CSS/HTML/CDP spec citation, no Ruby/Capybara/gem leak, no wishlist-ID leak, `Closes #<n>` literal text in PR body. See Steps 7a/7c and 8b/8d.
 10. **PR CI.** `gh pr checks <n> --repo lightpanda-io/browser` — for first-time external contributors only `CLAAssistant` runs until a maintainer approves; that's normal, surface as a status note, don't try to "fix" it.
 
 If any of 1–8 fail, surface the specific failure to the user with a fix proposal and STOP — don't silently re-do work the user might have already validated. If 9–10 reveal cosmetic issues (rendering, hyperlinks), fix-and-republish via `gh issue edit --body-file` / `gh pr edit --body-file`.
@@ -372,7 +371,7 @@ Push the branch and open the PR. The PR body **must** contain a literal `Closes 
 
 GitHub recognizes any of: `Closes`, `closes`, `Close`, `Fixes`, `fixes`, `Resolves`, `resolves`, plus the past-tense variants. Pick **`Closes`** for consistency across all our PRs.
 
-### 8a. Push and create
+### 8a. Prepare, review, and publish
 
 Stage the PR body the same way as the issue body — use the `Write` tool to put it at `/tmp/<id>-pr-body.md`, then pass `--body-file`. Heredoc invocations get tripped by local hooks; `--body-file` survives them and makes re-publish a single command.
 
@@ -382,16 +381,41 @@ git status                                     # confirm only intended files (no
 git diff --stat                                # confirm reasonable surface
 git add <specific files>                       # NEVER `git add -A` — the repro dir is local-only
 git commit                                     # use commit message template in references/templates.md — body MUST include "Closes #<issue-num>"
-git push -u origin fix-<id>-<slug>             # if origin is your fork; on a two-remote setup substitute fork (see Step 2's "Remote naming")
+```
+
+**Independent review before publication.** For every upstream PR, once the patch is committed and the draft body and test output are ready, start a fresh read-only reviewer who did not implement the fix. Give them the issue, worktree, base and head revisions, draft body, and recorded repro, test and performance output. Ask them to inspect the full base-to-head diff and answer:
+
+1. Which plausible input or event order could still produce incorrect behavior?
+2. Which claim in the draft goes beyond what the recorded evidence demonstrates?
+3. Where could the change multiply work or memory, and would the chosen workload expose it? If a benchmark slowed down, check the equivalent-behavior control and the original benchmark results for any proposed optimization against the [slowdown rubric](references/templates.md#when-a-benchmark-shows-a-slowdown).
+
+For each finding, request a file and symbol or exact draft claim, the consequence, and the smallest check that could confirm it. A reviewer who finds no actionable issue can say so. Wait for the review before publishing. If no independent reviewer is available, keep the draft local and report the pending review.
+
+Verify each finding and commit any resulting code and test changes. Capture the candidate commit before rerunning affected checks in the clean upstream worktree:
+
+```bash
+tested_head=$(git rev-parse HEAD)
+test -z "$(git status --porcelain)" || { echo "Commit pending changes before verification"; exit 1; }
+```
+
+Update the draft with the observed results. If the fixes materially redesign the patch, give the independent reviewer that commit and evidence. Resolve any further findings the same way. Before publishing, confirm the verified commit is still current. If either check fails, repeat verification on the intended commit.
+
+```bash
+test -z "$(git status --porcelain)" || { echo "Uncommitted changes after verification"; exit 1; }
+test "$(git rev-parse HEAD)" = "$tested_head" || { echo "HEAD changed after verification"; exit 1; }
+branch=$(git symbolic-ref --short HEAD) || exit 1
+fork_remote=fork  # use origin if it points to your personal fork (Step 2)
+fork_owner=$(gh repo view "$(git remote get-url "$fork_remote")" --json owner --jq .owner.login) || exit 1
+git push "$fork_remote" "${tested_head}:refs/heads/${branch}" || exit 1
 
 # Sanity-check the prepared PR body BEFORE invoking gh pr create:
 # - contains "Closes #<actual issue number from Step 7>" (not "<issue-num>" placeholder)
-# - both mermaid diagrams are present
+# - the Evidence section identifies the baseline and patched observations
 # - issue number is the real one captured in 7b, not a guess
 grep -E "Closes #[0-9]+" /tmp/<id>-pr-body.md || { echo "MISSING Closes line — abort"; exit 1; }
 
 gh pr create --repo lightpanda-io/browser \
-  --base main \
+  --base main --head "${fork_owner}:${branch}" \
   --title "<title>" \
   --body-file /tmp/<id>-pr-body.md
 ```
@@ -416,7 +440,7 @@ This must print the issue number from Step 7. If it's empty: edit the PR body vi
 
 ### 8d. Visually verify the PR rendering
 
-Same drill as 7c, against the PR URL this time. Apply the checklist from `references/visual-verification.md` (common section + PR-only section: flowchart rendering, hyperlinked `Closes #<n>`, Linked Issues sidebar, Files-changed tab matches Fix bullets). Fix-and-republish if anything reads sloppy — don't ship a sloppy artifact when polish is two minutes away.
+Same drill as 7c, against the PR URL this time. Apply the checklist from `references/visual-verification.md` (common and PR-only checks for evidence, performance when relevant, and issue linkage). Fix-and-republish if anything reads sloppy — don't ship a sloppy artifact when polish is two minutes away.
 
 ### 8e. Post-submit hygiene
 

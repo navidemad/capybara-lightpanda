@@ -22,10 +22,13 @@ worker_suffix = WORKER_COUNT > 1 ? "_#{WORKER_INDEX}" : ""
 Capybara.save_path = File.join(PROJECT_ROOT, "spec", "tmp#{worker_suffix}")
 Capybara.server = :puma, { Silent: true }
 
+browser_path = ENV.fetch("LIGHTPANDA_BIN", nil)
+resolve_browser_path = -> { browser_path ||= Capybara::Lightpanda::Binary.update }
+
 Capybara.register_driver(:lightpanda) do |app|
   options = {
     timeout: 10,
-    browser_path: ENV["LIGHTPANDA_BIN"] || Capybara::Lightpanda::Binary.update,
+    browser_path: resolve_browser_path.call,
   }
   Capybara::Lightpanda::Driver.new(app, options)
 end
@@ -56,6 +59,17 @@ RSpec.configure do |config|
   # be dropped after a Lightpanda upgrade.
   audit_skips = ENV["AUDIT_SKIPS"] == "1"
   config.filter_run_when_matching(:skip_audit) if audit_skips
+
+  # The 1.0.7 source is build 12734. It contains HTMLDataListElement.options
+  # (#4850) and legacy pointer drag modifiers (#4851).
+  version_gated_examples = [
+    /#select input with datalist should select an option/,
+    /node #drag_to should simulate (a single|multiple) held down modifier keys?/,
+    /node #drag_to should support key aliases/,
+  ].freeze
+  required_release = Gem::Version.new("1.0.7")
+  required_build = Gem::Version.new("12734")
+  browser_version = nil
 
   # Skip Capybara shared specs that depend on browser features Lightpanda doesn't
   # implement. See `.claude/rules/lightpanda-io.md` for the per-feature rationale.
@@ -92,15 +106,6 @@ RSpec.configure do |config|
       # geometry & viewport (Page.getLayoutMetrics is hardcoded 1920x1080).
       /#all with obscured filter should not find nodes on top outside the viewport when false/,
       /#all with obscured filter should find top nodes outside the viewport when true/,
-      # `<input list=...>` datalist — Lightpanda renders the input but the
-      # browser-side datalist UI/option-fill logic isn't implemented.
-      /#select input with datalist should select an option/,
-      # Legacy (non-HTML5) `#drag_to` drives trusted Input.dispatchMouseEvent
-      # moves, but Lightpanda's handler drops the CDP `modifiers` param (its
-      # mouse events have the field; dispatchMouseEvent doesn't fill it), so
-      # the drop never reports held keys. Verified 2026-11-29 on 1.0.6.
-      /node #drag_to should simulate (a single|multiple) held down modifier keys?/,
-      /node #drag_to should support key aliases/,
       # One HTML5 drag example that outruns what Lightpanda can drive (11/13
       # HTML5 examples run: this one and the dragover-clientX/Y spec in
       # `non_browser_behavior_patterns` below are skipped; audited 2026-08-25
@@ -126,6 +131,17 @@ RSpec.configure do |config|
       browser_limitation_patterns => "Lightpanda browser limitation",
       non_browser_behavior_patterns => "Expects behavior browsers don't have (dragleave together with drop)",
     }.find { |patterns, _| patterns.any? { |re| description =~ re } }&.last
+
+    if version_gated_examples.any? { |pattern| description.match?(pattern) }
+      browser_version ||= begin
+        path = resolve_browser_path.call
+        version = Capybara::Lightpanda::Binary.executable_version!(path)
+        Capybara::Lightpanda::Process.check_version!(version) { Capybara::Lightpanda::Binary.update_hint(path) }
+      end
+      _, build, release = browser_version
+      supported = build ? build >= required_build : release >= required_release
+      skip_reason = "Requires Lightpanda 1.0.7 (build 12734)" unless supported
+    end
 
     if skip_reason
       if audit_skips
