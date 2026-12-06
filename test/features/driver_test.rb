@@ -32,14 +32,12 @@ describe Capybara::Lightpanda::Driver do
     end
 
     it "provides invalid_element_errors for Capybara retry logic" do
-      # Exactly the errors the gem can raise — no MouseEventFailed/
-      # CoordinatesNotFoundError equivalents exist: Lightpanda has no rendering
-      # engine, clicks dispatch through JS, so no coordinate-based mouse path
-      # can fail. Capybara retrying on an error we never raise would mask bugs.
+      # A hidden hover target can become visible within Capybara's wait window.
       assert_equal [
         Capybara::Lightpanda::NodeNotFoundError,
         Capybara::Lightpanda::NoExecutionContextError,
         Capybara::Lightpanda::ObsoleteNode,
+        Capybara::Lightpanda::MouseEventFailed,
       ], driver.invalid_element_errors
     end
 

@@ -385,15 +385,13 @@ module Capybara
         true
       end
 
-      # Expanded error list for Capybara retry logic. MouseEventFailed is left
-      # out: Lightpanda has no rendering engine and the gem dispatches clicks
-      # through JS — the underlying CDP Input.dispatchMouseEvent path doesn't
-      # run, so MouseEventFailed is never raised.
+      # Capybara retries hover when the target has no usable coordinates yet.
       def invalid_element_errors
         [
           NodeNotFoundError,
           NoExecutionContextError,
           ObsoleteNode,
+          MouseEventFailed,
         ]
       end
 

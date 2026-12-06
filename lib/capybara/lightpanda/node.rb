@@ -169,16 +169,23 @@ module Capybara
         dispatch_click(mouse_event_options(keys, detail: 2), options)
       end
 
-      # A real pointer entering an element fires `mouseover` (bubbling) AND
-      # `mouseenter` (non-bubbling), in that order. Dispatching only `mouseover`
-      # silently no-ops the `mouseenter->menu#open` Stimulus idiom and the
-      # Floating UI / tippy-style menus built on it — the dominant hover-menu
-      # pattern in Rails apps — so fire both. CSS `:hover` still reveals nothing
-      # (upstream tracks no pointer state); test/features/hover_test.rb pins
-      # both halves.
       def hover
-        driver.browser.prepare_user_input
-        call(HOVER_JS)
+        browser = driver.browser
+        browser.prepare_user_input
+        visible = call(<<~JS)
+          function() {
+            if (!this.checkVisibility({visibilityProperty: true})) return false;
+            this.scrollIntoViewIfNeeded();
+            return true;
+          }
+        JS
+        raise MouseEventFailed.new(self, "Cannot hover a hidden element") unless visible
+
+        quad = hover_quad(browser)
+        raise MouseEventFailed.new(self, "Cannot find coordinates for hover") unless quad
+
+        browser.mouse.move(x: (quad[0] + quad[4]) / 2.0, y: (quad[1] + quad[5]) / 2.0)
+        nil
       end
 
       # Element targets use the browser's own scroll range and alignment.
@@ -426,6 +433,17 @@ module Capybara
       end
 
       private
+
+      # CDP quads include iframe offsets. The floor can return a zero-size
+      # quad when the element lost its box between the visibility check and CDP.
+      def hover_quad(browser)
+        quads = browser.page_command("DOM.getContentQuads", objectId: @remote_object_id).fetch("quads")
+        quads.find { |quad| quad[0] != quad[4] || quad[1] != quad[5] }
+      rescue BrowserError => e
+        raise unless e.code == -32_000 && e.message == "Could not compute content quads."
+
+        nil
+      end
 
       POINTER_DRAG_STEPS = 5
       CDP_MODIFIER_BITS = { "alt" => 1, "ctrl" => 2, "meta" => 4, "shift" => 8 }.freeze
@@ -752,18 +770,6 @@ module Capybara
           }
         JS
       end
-
-      # `mouseenter` carries `bubbles: false` per spec — it is dispatched on the
-      # target only, not walked up the ancestor chain the way a real pointer
-      # would. That covers the handler-on-the-hovered-element case (every
-      # Stimulus `mouseenter->` action) and stops short of emulating pointer
-      # geometry we don't have.
-      HOVER_JS = <<~JS
-        function() {
-          this.dispatchEvent(new MouseEvent('mouseover', {bubbles: true, cancelable: true}));
-          this.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false, cancelable: true}));
-        }
-      JS
 
       # We dispatch a `MouseEvent` (not a generic `Event`) because Turbo's link
       # and form interceptors guard with `event instanceof MouseEvent` before
