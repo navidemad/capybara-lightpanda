@@ -241,6 +241,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 end
 ```
 
+### Experimental browser features
+
+Gem-managed browsers enable CSS animation events and the Service Worker API.
+Releases from Lightpanda 1.0.7 and nightly builds from 12541 also get the WebGL
+stub. Nightly builds from 12854 get expanded stylesheet reads through
+`getComputedStyle`.
+The WebGL stub exposes a context for apps that require one and draws nothing.
+You can pass additional flags through `LIGHTPANDA_EXTRA_ARGS`.
+
 ### External or shared browser { #external-browser }
 
 By default the driver spawns a Lightpanda per Capybara session and shuts it down
@@ -255,7 +264,9 @@ end
 
 ```bash
 lightpanda serve --host 127.0.0.1 --port 9222 \
-  --load-resources stylesheet --cdp-max-message-size 104857600 --cdp-allow-timezone-override &
+  --load-resources stylesheet --cdp-max-message-size 104857600 --cdp-allow-timezone-override \
+  --experimental-features animation --experimental-features serviceworker \
+  --experimental-features webgl &
 LIGHTPANDA_WS_URL=ws://127.0.0.1:9222/ bundle exec rspec
 ```
 
@@ -274,6 +285,9 @@ Three things change once the browser is yours:
   The example enables runtime time zone changes on the default release.
   Use a dedicated process for tests that change the zone, since the setting
   affects the whole browser. Omit the time zone flag on releases before 1.0.6.
+  The example includes the experimental features supported by 1.0.7. Omit
+  `webgl` on older releases and add `--experimental-features computedstyle`
+  for nightly builds from 12854.
 - **So is shutdown.** The driver closes its CDP connection at exit but never
   signals a process it did not start.
 - **The version floor still applies.** The driver asks the endpoint for its
