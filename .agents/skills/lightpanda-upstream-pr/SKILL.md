@@ -387,7 +387,7 @@ git commit                                     # use commit message template in 
 
 1. Which plausible input or event order could still produce incorrect behavior?
 2. Which claim in the draft goes beyond what the recorded evidence demonstrates?
-3. Where could the change multiply work or memory, and would the chosen workload expose it?
+3. Where could the change multiply work or memory, and would the chosen workload expose it? If a benchmark slowed down, check the equivalent-behavior control and the original benchmark results for any proposed optimization against the [slowdown rubric](references/templates.md#when-a-benchmark-shows-a-slowdown).
 
 For each finding, request a file and symbol or exact draft claim, the consequence, and the smallest check that could confirm it. A reviewer who finds no actionable issue can say so. Wait for the review before publishing. If no independent reviewer is available, keep the draft local and report the pending review.
 

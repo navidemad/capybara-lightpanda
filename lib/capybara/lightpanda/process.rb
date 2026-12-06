@@ -187,7 +187,7 @@ module Capybara
       # Network.enable idempotent (the gem never hit it — the Notification is
       # per-BrowserContext and Network#enable's @enabled guard means one enable
       # per context), and build 8305 (#3048) derives scrollWidth/scrollHeight
-      # from element content (the gem keeps scroll as a no-op either way).
+      # from element content.
       # PR #2664 (Emulation.setDeviceMetricsOverride, build 7556) is subsumed:
       # Browser#set_viewport calls it on every create_page to honor the
       # `window_size` option. Note the override only reached
@@ -616,6 +616,7 @@ module Capybara
         resources << "image" if @options.load_images
         base.push("--load-resources", resources.join(","))
         base.push("--cdp-allow-timezone-override") if runtime_timezone_override?
+        base.concat(experimental_feature_args)
         extra = ENV.fetch("LIGHTPANDA_EXTRA_ARGS", "").split
         base + extra
       end
@@ -638,6 +639,22 @@ module Capybara
         return @release >= TIMEZONE_OVERRIDE_RELEASE if @release
 
         false
+      end
+
+      WEBGL_BUILD = Gem::Version.new("12541")
+      WEBGL_RELEASE = Gem::Version.new("1.0.7")
+      COMPUTED_STYLE_BUILD = Gem::Version.new("12854")
+      private_constant :WEBGL_BUILD, :WEBGL_RELEASE, :COMPUTED_STYLE_BUILD
+
+      def experimental_feature_args
+        # The floor supports service workers and animation events. New flags
+        # need a version gate because an unknown feature aborts startup.
+        features = %w[animation serviceworker]
+        webgl_supported = @nightly_build ? @nightly_build >= WEBGL_BUILD : @release && @release >= WEBGL_RELEASE
+        features << "webgl" if webgl_supported
+        # The first stable release containing #4935 is still to be confirmed.
+        features << "computedstyle" if @nightly_build && @nightly_build >= COMPUTED_STYLE_BUILD
+        features.flat_map { |feature| ["--experimental-features", feature] }
       end
 
       def wait_for_ready

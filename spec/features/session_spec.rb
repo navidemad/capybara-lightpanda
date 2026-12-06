@@ -31,7 +31,7 @@ Capybara::SpecHelper.run_specs(
   #                        :shadow_dom is likewise NOT listed: all 9 examples
   #                        pass on nightly ≥8609 (audited 2026-08-18) once
   #                        Node#path returns Selenium's shadow-DOM sentinel.
-  #   :scroll            — no rendering engine, no scroll.
+  #   :scroll            — element targets can scroll, but coordinate/offset scrolling is unsupported.
   #   :hover             — no real layout for hover positioning.
   #   :spatial           — `find(above:|below:|near:)` needs real geometry.
   #   :download          — downloads ARE supported (Browser.setDownloadBehavior,

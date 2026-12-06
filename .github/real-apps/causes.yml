@@ -80,3 +80,41 @@ goodjob-chart-rendering:
   patterns:
     - 'Performance Page keeps every performance column aligned[^\n]*\n.*header [\d,]+ vs body [\d,]+'
     - 'Performance Page presents standard-size range controls[^\n]*\nexpected: >= 4\.5 got: [\d.]+'
+
+advent-popover-invoker:
+  confidence: confirmed
+  summary: >-
+    Clicking the notification bell or Add reaction leaves its popovertarget
+    closed on 1.0.7. The notification and live-bell examples stop before
+    they can read the panel. The reaction and comment examples stop at the picker.
+  reference: "lightpanda-io/browser#4974"
+  patterns:
+    - '^\./spec/system/(?:notifications|live_bell)_spec\.rb # .*\nUnable to find visible css "#notifications"$'
+    - '^\./spec/system/(?:reactions|comments)_spec\.rb # .*\nUnable to find visible css "#reaction_picker_reply_\d+" within '
+
+advent-hover-tooltip:
+  confidence: likely
+  summary: >-
+    Hovering the reaction chip leaves Bob's tooltip hidden. Advent reveals it
+    with a stylesheet selector on :hover or :focus-visible.
+  patterns:
+    - '^\./spec/system/reactions_spec\.rb # .*\nexpected to find visible css "\[role=tooltip\]" with text "Bob"'
+
+advent-editor-caret:
+  confidence: confirmed
+  summary: >-
+    Ctrl+End in the reply editor leaves the caret at the start. Saving the
+    reply prepends the new text to the original answer.
+  reference: "lightpanda-io/browser#4972"
+  patterns:
+    - '^\./spec/system/replies_spec\.rb # .*\nexpected to find text "Inertia Rails \(just released!\)" in .*\(just released!\)Inertia Rails'
+
+advent-dialog-focus:
+  confidence: likely
+  summary: >-
+    The keyboard gallery opens on the second image, but ArrowRight does not
+    advance it. The handler listens on the dialog and showModal() leaves
+    keyboard focus on the opener.
+  reference: "lightpanda-io/browser#4970"
+  patterns:
+    - '^\./spec/system/lightbox_spec\.rb # Lightbox user goes through the gallery with the keyboard\nexpected to find css "img\[src\*=\x27cat\.jpeg\x27\]" within .*tag="dialog"'
