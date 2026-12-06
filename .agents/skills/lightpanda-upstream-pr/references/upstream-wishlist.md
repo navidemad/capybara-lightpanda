@@ -394,15 +394,10 @@ Three independent issues:
 - **Drop-on-fix**: nothing in the gem; update the limitation rows.
 - **Upstream issue**: #4707 (open as of 2026-11-18, filed by us). Issue first, no PR until the maintainers say yes: it brings the beta-suite numbers and proposes a one-flag version (a `bool` in `InnerTextState`, the length-preserving mapping `uppercase` already uses, no UAX 29). `::first-letter` is left out. Repro `browser:repro/css-text-transform-capitalize/`: exit 1 on 1.0.4 and nightly 12253, eight `PASS` on Chrome 156.
 
-### A63. `Element.scrollIntoView()` ignores its options — always aligns the element's top with the viewport's
+### A63. ~~Element.scrollIntoView ignores its options~~ — RESOLVED for vertical alignment (#4928, build 12840, above the floor)
 
-- **Today (found 2026-10-16 on nightly 10661, `webapi/Element.zig#scrollIntoView`)**: the body starts with `_ = opts;` and scrolls the window to the element's faux-layout top (`scrollTo(0, max(0, y))`), whatever `block`/`inline` say. `{block: 'center'}`, `{block: 'end'}`, `{block: 'nearest'}` and `scrollIntoView(false)` all behave like `block: 'start'`, and the window's x is reset to 0. Chrome/CSSOM View: `center` puts the element's center at the viewport's, `end` its bottom at the viewport's bottom, `nearest` doesn't scroll an element already in view, each clamped to the scrollable range.
-- **Why it surfaced now**: #3658 (10661, `fix/scroll-aware-rects`) made client rects viewport-relative. Before it the scroll happened but rects ignored it; now an element above the scrolled-to target gets a negative `top`.
-- **Real-world impact**: Capybara's Selenium HTML5 drag script (which `Node#drag_to` replays) calls `target.scrollIntoView({block: 'center'})`, then reads the source's rect. On `/with_js` the target sits at y≈310 in a 1390px page: Chrome doesn't scroll (center would need a negative scroll), Lightpanda scrolls 310px and the first dragover fires at clientY −48. Broke `#drag_to HTML5 should set clientX/Y in dragover events` on main CI 2026-10-16.
-- **Want**: honor `ScrollIntoViewOptions.block`/`inline` (`start`/`center`/`end`/`nearest`) and the boolean `alignToTop`, clamped to the scrollable range, keeping the other axis where it is.
-- **Gem workaround**: `HTML5_DRAG_JS` centers the target with its own `scrollCenterIntoView` (root-relative rect math, so it holds with and without scroll-aware rects). Pinned by `drag_test.rb` ("keeps every dragover's client position inside the viewport").
-- **Drop-on-fix**: `scrollCenterIntoView` → back to Selenium's verbatim `target.scrollIntoView({behavior: 'instant', block: 'center', inline: 'center'})` once the fix is in the floor.
-- **Upstream issue**: not filed yet.
+- **Verified 2026-12-06:** `scrollIntoView({block: 'center'})` centers a target in its ancestor scroller on published nightly 12925. The 1.0.7 release leaves the scroller untouched. #4928 also applies inline alignment within ancestor scrollers. The root window path still changes only vertical scroll and supplies x = 0.
+- **Gem workaround:** `HTML5_DRAG_JS` uses `scrollCenterIntoView` so centering the target leaves the earlier source within the viewport (`drag_test.rb`). Revisit the helper once the floor covers #4928 and the drag coordinates are validated on both axes.
 
 ### A64. ~~CSS Nesting unsupported — nested rules dropped from the cascade and the CSSOM~~ — RESOLVED (our PRs #3963 + #3962, builds 10820/10976, above the floor; closes #3961)
 

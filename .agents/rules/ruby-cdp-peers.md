@@ -4,9 +4,9 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-03; release v1.0.0 (2026-12-02, `53a8d7e25a`) = main. 1.0 is 0.22 without its deprecated names (#760: `:extensions`/`add_extension`, `network.clear`, `browser.reset`; ours keeps all three for older suites), on Ruby ≥ 3.3 (as ours) and with the dependency floors our gemspec shares (`websocket-driver` ≥ 0.9.1, `concurrent-ruby` ≥ 1.3.7, for advisories published 2026-12-01). No open PRs.
+https://github.com/rubycdp/ferrum — reviewed 2026-12-06; release v1.0.0 (2026-12-02, `53a8d7e25a`), main `382859906a` (documentation only, including Node attribute/property #764). 1.0 is 0.22 without its deprecated names (#760: `:extensions`/`add_extension`, `network.clear`, `browser.reset`; ours keeps all three for older suites), on Ruby ≥ 3.3 (as ours) and with the dependency floors our gemspec shares (`websocket-driver` ≥ 0.9.1, `concurrent-ruby` ≥ 1.3.7, for advisories published 2026-12-01). No open PRs.
 
-0.22 audited. Immune by design: per-context download behavior (#753: `downloads.rb#allow_downloads` sends `Browser.setDownloadBehavior` on the connection, one page per context, re-armed after reset), disconnect when close raises (#754: `browser.rb#quit` tears down in `ensure`s and never sends `Browser.close`), immediate NoExecutionContextError for a gone frame (#758: `with_default_context_wait` is bounded, `runtime.rb#call_in_frame` raises at once, a dead connection releases pending commands). Released result handles (#757) → Adopted, stale-node mapping (#755) → Diverged. N/A: #746 handle API, #747 viewport module, #752, `window_bounds`, `context`/`page.downloads`, detached-target callbacks (#750). The 0.22 names a migrating suite calls are under Cuprite.
+Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings after context reset (#753), `browser.rb#quit` tears down in `ensure` without `Browser.close` (#754), and default-context wait is bounded while frame calls fail immediately when the context is gone (#758). Handle release and stale-node mapping are covered below.
 
 ### Adopted
 
@@ -64,9 +64,9 @@ https://github.com/rubycdp/ferrum — reviewed 2026-12-03; release v1.0.0 (2026-
 
 ## Cuprite
 
-https://github.com/rubycdp/cuprite — reviewed 2026-12-03; release v1.0 (2026-12-02, `492f9864fe`) = main, requires Ferrum ~> 1.0 and Ruby ≥ 3.3. Since 0.22: plain Ferrum `driver.browser`, `driver.current_page` (ours has none), restart of a dead browser in `reset!`; 1.0 only removes `url_blocklist=`/`url_allowlist=`/`raise_on_unhandled_modal=` from `driver.browser` (#406, driver-only now; ours has only the `raise_on_unhandled_modal:` option). The `Gemfile` pins the contract to Cuprite 1.0 / Ferrum 1.0.0 (38 runs green on Chrome and Lightpanda, 2026-12-03). No open PRs.
+https://github.com/rubycdp/cuprite — reviewed 2026-12-06; release v1.0 (2026-12-02, `492f9864fe`), main `3e26b73a11` (README only). Requires Ferrum ~> 1.0 and Ruby ≥ 3.3. Since 0.22: plain Ferrum `driver.browser`, `driver.current_page` (ours has none), restart of a dead browser in `reset!`; 1.0 only removes `url_blocklist=`/`url_allowlist=`/`raise_on_unhandled_modal=` from `driver.browser` (#406, driver-only now; ours has only the `raise_on_unhandled_modal:` option). The `Gemfile` pins the contract to Cuprite 1.0 / Ferrum 1.0.0 (38 runs green on Chrome and Lightpanda, 2026-12-03). No open PRs.
 
-0.21 audited, converging on ours or N/A. Immune by design: ObsoleteNode before a click hit test (#360: CLICK_JS's isConnected guard runs in its own callFunctionOn, which never hit-tests), refocusing after a `\n` submit (#382: `node.rb#fill_text_input` never refocuses), optgroup options in a multiple select's value (#387: value JS reads `selectedOptions`). Already ours: reset!/quit without a started browser, window url/title, `browser.html`, case-insensitive `response_headers`, `Node#style`, a navigation sniff after `trigger("click")` (`Browser::SNIFF_WINDOW`). The rest is N/A (dialog chains, several windows, coordinate clicks, Mozilla device UAs, awaited scroll). Real key typing is under Diverged `set`; the Ferrum 0.21 names under Adopted. 0.22: #402 N/A, #403 already ours (see Ferrum #755 under Diverged), #404/#405 → Adopted.
+Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit testing (#360), `node.rb#fill_text_input` avoids refocusing after Enter submits (#382), and select values read `selectedOptions` across optgroups (#387).
 
 ### Adopted
 
