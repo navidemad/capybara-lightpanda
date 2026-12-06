@@ -1,0 +1,12 @@
+./spec/system/comments_spec.rb # Comments with comments user reacts to the answer with the thread open, edits and deletes a comment
+./spec/system/lightbox_spec.rb # Lightbox user goes through the gallery with the keyboard
+./spec/system/live_bell_spec.rb # Live bell a new notification shows up and another tab syncs the read state
+./spec/system/live_bell_spec.rb # Live bell marking all as read in the dropdown updates this tab and the other one
+./spec/system/notifications_spec.rb # Notifications user follows a person and gets notified about their answers
+./spec/system/notifications_spec.rb # Notifications user opens a reaction notification
+./spec/system/notifications_spec.rb # Notifications user subscribes to a reply and gets notified about comments
+./spec/system/reactions_spec.rb # Reactions a click hides the tooltip of who reacted until the pointer leaves the chip
+./spec/system/reactions_spec.rb # Reactions user reacts to an answer from the picker and takes the reaction back
+./spec/system/reactions_spec.rb # Reactions user sees reactions to an own answer but cannot react
+./spec/system/replies_spec.rb # Replies user can edit and delete an answer
+./spec/system/replies_spec.rb # Replies user can post a reply with an image
