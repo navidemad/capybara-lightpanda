@@ -41,7 +41,7 @@ Page.frameStartedNavigating Page.frameStoppedLoading Page.javascriptDialogOpenin
 Runtime.consoleAPICalled Runtime.exceptionThrown Runtime.executionContextCreated Runtime.executionContextDestroyed Runtime.executionContextsCleared
 ```
 
-Emission sites: `domains/browser.zig` (downloads), `network.zig` (requests/responses/finishes/failures), `page.zig` (navigation incl. same-document/dialogs/context clearing), `runtime.zig` (console/exceptions). `Runtime.executionContextCreated`/`Destroyed` come from V8's inspector via `Inspector.contextCreated`/`contextDestroyed` (`js/Env.zig`, in the floor); a missing literal emitter in Zig is not missing support. Presence is a source check, not a guarantee of event timing: keep the readyState fallback.
+Emission sites: `domains/browser.zig` (downloads), `network.zig` (requests/responses/finishes/failures), `page.zig` (navigation incl. same-document/dialogs/context clearing), `runtime.zig` (console/exceptions). `Runtime.executionContextCreated`/`Destroyed` come from V8's inspector via `Inspector.contextCreated` in `domains/page.zig` and `contextDestroyed` in `js/Env.zig`; a missing literal emitter in Zig is not missing support. Presence is a source check, not a guarantee of event timing: keep the readyState fallback.
 
 ### Available CDP methods (not yet used by this gem)
 
