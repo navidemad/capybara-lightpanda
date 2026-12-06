@@ -9,4 +9,3 @@
 ./spec/system/reactions_spec.rb # Reactions user reacts to an answer from the picker and takes the reaction back
 ./spec/system/reactions_spec.rb # Reactions user sees reactions to an own answer but cannot react
 ./spec/system/replies_spec.rb # Replies user can edit and delete an answer
-./spec/system/replies_spec.rb # Replies user can post a reply with an image

@@ -181,19 +181,15 @@ module Capybara
         call(HOVER_JS)
       end
 
-      # Kept as a deliberate no-op despite upstream now tracking scroll position
-      # (`window.scrollTo`/`scrollBy` update `window._scroll_pos`, `Element`
-      # exposes `scrollTop`/`scrollLeft` — Window.zig/Element.zig). Wiring it
-      # would still misbehave: Lightpanda never clamps to content height
-      # (`scrollHeight`/`clientHeight` are a hardcoded 1e8), so `:bottom`/`:center`
-      # are meaningless; element scroll is decoupled from window scroll; and with
-      # no layout `getBoundingClientRect` isn't scroll-aware, so `scroll_to(el,
-      # align:)` can't position anything. So there's nothing meaningful to scroll
-      # to. Silently succeed so callers like `session.scroll_to(find('#thing'))`
-      # don't crash with NotImplementedError. The `:scroll` capability stays in
-      # `capybara_skip`. (Window-position scroll IS reachable for real via
-      # `execute_script('window.scrollTo(...)')` if a caller truly needs it.)
-      def scroll_to(*); end
+      # Element targets use the browser's own scroll range and alignment.
+      # Coordinate, position and offset scrolling retain their legacy behavior.
+      def scroll_to(element, location, _position = nil)
+        return unless element
+
+        alignment = { top: "start", bottom: "end", center: "center" }.fetch(location)
+        element.scroll_into_view(alignment)
+      end
+
       def scroll_by(*); end
 
       # Dispatch an arbitrary DOM event by name. Picks the right Event
@@ -417,6 +413,10 @@ module Capybara
       end
 
       protected
+
+      def scroll_into_view(alignment)
+        call("function(block) { this.scrollIntoView({block, behavior: 'instant'}); }", alignment)
+      end
 
       # The element's center in the top page's viewport: CDP mouse input
       # takes top-level coordinates, so a frame's offset is added (same-origin
