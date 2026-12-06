@@ -130,7 +130,8 @@ describe Capybara::Lightpanda::Process do
     # alias still parses upstream but warns on every boot.
     it "builds the full serve command line, message-size + stylesheet flags included" do
       assert_equal %w[serve --host 127.0.0.1 --port 0 --log_level info
-                      --cdp-max-message-size 104857600 --load-resources stylesheet],
+                      --cdp-max-message-size 104857600 --load-resources stylesheet
+                      --experimental-features animation --experimental-features serviceworker],
                    process.send(:build_args)
     end
 
@@ -139,7 +140,8 @@ describe Capybara::Lightpanda::Process do
 
       it "passes them through" do
         assert_equal %w[serve --host 0.0.0.0 --port 9333 --log_level info
-                        --cdp-max-message-size 104857600 --load-resources stylesheet],
+                        --cdp-max-message-size 104857600 --load-resources stylesheet
+                        --experimental-features animation --experimental-features serviceworker],
                      process.send(:build_args)
       end
     end
@@ -153,7 +155,8 @@ describe Capybara::Lightpanda::Process do
       # must stay two argv entries: "--load-resources stylesheet,image" as one
       # string would not parse.
       it "joins image onto the stylesheet value" do
-        assert_equal %w[--load-resources stylesheet,image], process.send(:build_args).last(2)
+        load_resources = process.send(:build_args).each_cons(2).find { |flag, _| flag == "--load-resources" }
+        assert_equal %w[--load-resources stylesheet,image], load_resources
       end
     end
 
@@ -200,6 +203,44 @@ describe Capybara::Lightpanda::Process do
 
       it "is withheld when the version is unknown" do
         refute_includes process.send(:build_args), flag
+      end
+    end
+
+    describe "experimental browser features" do
+      def experimental_features
+        process.send(:build_args).each_cons(2).filter_map do |flag, value|
+          value if flag == "--experimental-features"
+        end
+      end
+
+      it "keeps the minimum release bootable while enabling animation and service workers" do
+        process.instance_variable_set(:@release, release_floor)
+        assert_equal %w[animation serviceworker], experimental_features
+      end
+
+      it "enables the WebGL stub on 1.0.7 without passing the unsupported computed-style flag" do
+        process.instance_variable_set(:@release, Gem::Version.new("1.0.7"))
+        assert_equal %w[animation serviceworker webgl], experimental_features
+      end
+
+      it "leaves WebGL off before its nightly build" do
+        process.instance_variable_set(:@nightly_build, Gem::Version.new("12540"))
+        assert_equal %w[animation serviceworker], experimental_features
+      end
+
+      it "enables WebGL at its nightly build" do
+        process.instance_variable_set(:@nightly_build, Gem::Version.new("12541"))
+        assert_equal %w[animation serviceworker webgl], experimental_features
+      end
+
+      it "keeps the previous nightly bootable when computed styles are unavailable" do
+        process.instance_variable_set(:@nightly_build, Gem::Version.new("12853"))
+        assert_equal %w[animation serviceworker webgl], experimental_features
+      end
+
+      it "enables stylesheet computed values at build 12854" do
+        process.instance_variable_set(:@nightly_build, Gem::Version.new("12854"))
+        assert_equal %w[animation serviceworker webgl computedstyle], experimental_features
       end
     end
 

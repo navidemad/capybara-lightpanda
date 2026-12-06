@@ -123,7 +123,7 @@ LP.configureCDP              LP.getContentSignal
 - `navigator.sendBeacon` sends nothing: the gem enables no `beacon` resource loading (#4144).
 - An unsized iframe is 300×150 and is its own viewport (#4344), so isObscured reports content below 150px as obscured, as Chrome does.
 - Runtime.exceptionThrown lines are document-relative for parser-inserted inline scripts (#4340); dynamic, document.write and `sourceURL` scripts stay script-relative.
-- CSS animation events (#4496, 11948: trusted, bubbling `animationstart`/`animationend`/`animationcancel` after delay + duration × iterations, never for `infinite`) are opt-in from #4559 (11991) behind `--experimental-features animation`, for load cost. The gem doesn't pass it, so pages waiting on `animationend` stall; `LIGHTPANDA_EXTRA_ARGS="--experimental-features animation"` opts a suite in.
+- CSS animation events (#4496, 11948: trusted, bubbling `animationstart`/`animationend`/`animationcancel` after delay + duration × iterations, never for `infinite`) are opt-in from #4559 (11991) behind `--experimental-features animation`, for load cost. Gem-managed browsers pass this flag and `serviceworker` on every supported version. External browsers take the flags their operator supplies.
 - Trusted mouse events stop at the first disabled form control in the path (#4507, 11930). CLICK_JS dispatches untrusted events, so it is unaffected.
 
 ## Behavior above the floor (12015)
