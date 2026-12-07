@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.23.1] - 2026-12-07
+
+### Added
+
+- `scroll_to(element)` scrolls the target into view. Exact alignment depends on the installed Lightpanda version.
+
+### Changed
+
+- `hover` moves the browser pointer and waits for temporarily hidden targets within Capybara’s wait window. CSS-only hover menus work on Lightpanda nightly builds from 12925.
+- Gem-managed browsers enable experimental CSS animation events and the Service Worker API by default. Lightpanda 1.0.7 adds a WebGL stub, and nightly builds from 12854 expose more stylesheet values through `getComputedStyle`.
+
+### Fixed
+
+- When Lightpanda requires a newer glibc on Linux, the startup error explains how to use a compatible host or connect to a remote browser.
+
 ## [0.23.0] - 2026-12-05
 
 ### Added
