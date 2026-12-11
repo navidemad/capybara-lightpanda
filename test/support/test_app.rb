@@ -1642,6 +1642,20 @@ class TestApp
   VISIT_SCRIPT_DELAY = 2.5
   VISIT_IFRAME_DELAY = 8
 
+  # A long page with an anchor: a `visit` to `#section` from here is a
+  # same-document navigation from Lightpanda #5022 (13027, in 1.0.8).
+  get "/lightpanda/visit_wait/fragment" do
+    <<~HTML
+      <h1 id="top">Top</h1>
+      <div style="height: 3000px"></div>
+      <p id="section">Section</p>
+      <script>
+        window.documentMarker = Math.random();
+        addEventListener('hashchange', () => document.body.dataset.hash = location.hash);
+      </script>
+    HTML
+  end
+
   get "/lightpanda/visit_wait/initial_fetch" do
     <<~HTML
       <button onclick="this.textContent = window.preloaded || 'duplicate preload'">Open</button>

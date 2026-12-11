@@ -175,6 +175,7 @@ Invariants:
 stateDiagram-v2
   [*] --> Triggered: enable_page_events, subscribe main-frame frameStoppedLoading, send
   Triggered --> Loaded: main-frame frameStoppedLoading within min(2s, timeout)
+  Triggered --> Loaded: go_to only, main-frame navigatedWithinDocument to the requested URL
   Triggered --> Polling: no load event
   Polling --> Loaded: readyState complete, or interactive after DOMContentLoaded, at a new URL
   Polling --> Loaded: client closed (crash)
@@ -192,6 +193,7 @@ Invariants:
 
 - One deadline for the whole navigation, so the worst case is 1× timeout.
 - `interactive` alone is not loaded: from Lightpanda #4554 (11988) it starts before deferred and module scripts run. The poll reads DOMContentLoaded from the navigation timing entry (`domContentLoadedEventStart > 0`) and trusts `interactive` only when the page has no entry. Pinned by `test/features/visit_readiness_test.rb`.
+- A `go_to` to another fragment of the current page is same-document from Lightpanda #5022 (13027, in 1.0.8): no `frameStoppedLoading` comes, so `Page.navigatedWithinDocument` for the requested URL also ends the wait. Any other URL does not, so a `pushState` on the old page can't end a cross-document visit early. Pinned by `test/features/visit_readiness_test.rb`.
 - At most one reconnect per `go_to` (the `retried:` flag).
 - `reconnect` restarts the process only when it is really gone. That needs `Process#alive?` to treat a zombie as dead (D2, fixed).
 - A transport already dead **before** `go_to` raises `DeadBrowserError` from the send. This path is not recovered here: `Driver#browser` respawns on the next call.
