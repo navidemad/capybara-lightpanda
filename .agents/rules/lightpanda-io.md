@@ -49,7 +49,7 @@ Emission sites: `domains/browser.zig` (downloads), `network.zig` (requests/respo
 Page.setDocumentContent (#4304, 11433)                    Performance.getMetrics (#4305, 11426)
 CSS.getComputedStyleForNode (#4377, 11626)              Log.enable / Log.disable
 Page.createIsolatedWorld     Page.getFrameTree
-Page.getNavigationHistory    Page.navigateToHistoryEntry (same-document traversal fixed by #3903, 11113, in the floor; Browser#back keeps history.back())
+Page.getNavigationHistory    Page.navigateToHistoryEntry (see History)
 Page.removeScriptToEvaluateOnNewDocument
 DOM.querySelector            DOM.querySelectorAll (finds go through JS in Runtime.callFunctionOn)
 Page.stopLoading (stub)    Page.close
@@ -134,7 +134,7 @@ Release 1.0.5 (12297). Validated 2026-11-20 on macOS arm64 (810 Minitest runs, s
 - `xhr.upload` dispatches `loadstart`/`progress`/`load`/`loadend` (or `error`/`abort`/`timeout`) (#4529, ours, 12116); below it a page waiting on upload progress never saw the upload finish.
 - Style invalidation is selective (#4583, 12029, then #4610–#4641, extended to layout caches by #4651, 12226): an attribute write clears the style cache only when a stylesheet selector names that attribute, and DOM insertion/removal invalidates the parent's subtree unless `:has`/`:empty`/form pseudo-classes reach further. An `isVisible` that stays stale after a DOM mutation on a nightly but not on 1.0.4 is an upstream invalidation bug, not a predicate bug.
 - Navigation API `NavigateEvent.intercept()` (#4243, 12199) keeps an intercepted cross-document navigation in the document: a same-document commit that emits only `Page.navigatedWithinDocument`, never `frameStartedNavigating`, so the click sniff sees no navigation, as for `pushState`.
-- Layout rewrite (#4650, 12212; it supersedes the closed #4549/#4561): box tops follow block flow and `position: absolute/relative`, heights follow content (a text line is 20px; an empty block keeps a fallback height, #4679 open) instead of the 5px-per-element stack, and widths are text-aware. isObscured, `wait_for_stop_moving`, HTML5_DRAG_JS and `DOM.getBoxModel` see other rects than on 1.0.4.
+- Layout rewrite (#4650, 12212): box tops follow block flow and `position: absolute/relative`, heights follow content (a text line is 20px; an empty block keeps a fallback height, #4679 open) instead of the 5px-per-element stack, and widths are text-aware. isObscured, `wait_for_stop_moving`, HTML5_DRAG_JS and `DOM.getBoxModel` see other rects than on 1.0.4.
 - `display: grid` layout, and text wraps at the computed width rather than only an explicit one (#4673, 12238); `em`/`rem`/basic `calc()` lengths (#4692, 12263) and `min-height`/`max-height` (#4693, 12266). Rects shift again.
 - Hit testing layers paint order (#4689, 12260): a positioned box and its subtree win over the normal flow even earlier in the tree, a negative `z-index` loses to it; other `z-index` values counted as `auto` until #4767 (12436), which orders hit testing by every `z-index`. Within a layer the last element in tree order still wins. It clears #4371's symptom: on the issue's page the empty `#out` block still overlaps `#knob` on 1.0.5, but `elementFromPoint` returns the knob and `#knob.obscured?` is false (true on 1.0.4; verified 2026-11-20).
 
@@ -180,7 +180,6 @@ Nightly 12925 (12735–12925). Source audit and targeted macOS arm64 probes.
 |---|---|---|
 | #4371 | Hit testing | Regression in the floor (1.0.1 OK): an empty block after a positioned element spans the viewport and wins elementFromPoint. Symptom cleared from 12260 by layered hit testing (#4689, verified on 1.0.5); still open, still hits the 1.0.4 floor. |
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
-| #4568 | Drag | No Pointer Capture API at 12927 (#4660 closed unmerged). GoodJob's chart calls `setPointerCapture` before installing drag listeners; a local port of #4660 delivered the captured move and release outside the canvas, as Chrome does (verified 2026-11). |
 
 ## CLI details that affect the gem
 
