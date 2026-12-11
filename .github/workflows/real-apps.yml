@@ -20,6 +20,10 @@ on:
         description: "Comma-separated list of targets (forem,solidus,spree,decidim,mastodon,alonetone,campfire,goodjob,tryruby,alchemycms,advent) or 'all'"
         default: "all"
         type: string
+      lightpanda_version:
+        description: "Lightpanda to run: 'nightly' or a release tag such as 1.0.8"
+        default: "nightly"
+        type: string
   schedule:
     # Weekly Monday 06:00 UTC — catches Lightpanda nightly regressions.
     - cron: "0 6 * * 1"
@@ -31,9 +35,11 @@ concurrency:
 # The gem defaults to the Lightpanda release it ships with. This repo's own
 # suites stay on the rolling nightly on purpose: that is how an upstream
 # regression is seen before it reaches a release. The release itself is
-# guarded by ci.yml's release-channel job.
+# guarded by ci.yml's release-channel job. A manual run can name a release
+# (`lightpanda_version`) to validate it before the gem pins it; the weekly
+# cron has no inputs and stays on the nightly.
 env:
-  LIGHTPANDA_VERSION: nightly
+  LIGHTPANDA_VERSION: ${{ github.event.inputs.lightpanda_version || 'nightly' }}
 
 jobs:
   smoke:
@@ -475,6 +481,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "floor=$(grep 'MINIMUM_NIGHTLY_BUILD = Gem::Version' capybara-lightpanda/lib/capybara/lightpanda/process.rb | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
+          # A release is fixed: key on its tag. The gem stores it in its own
+          # version-scoped file and never refreshes it on age.
+          if [ "$LIGHTPANDA_VERSION" != "nightly" ]; then
+            echo "nightly=release-$(printf '%s' "$LIGHTPANDA_VERSION" | tr -c 'A-Za-z0-9-' '-')" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           nightly=$(gh api repos/lightpanda-io/browser/releases/tags/nightly --jq '[.assets[].updated_at] | max' 2>/dev/null || true)
           [ -n "$nightly" ] && [ "$nightly" != "null" ] || nightly=$(date -u +%Y-%m-%d)
           echo "nightly=$(printf '%s' "$nightly" | tr -c 'A-Za-z0-9-' '-')" >> "$GITHUB_OUTPUT"

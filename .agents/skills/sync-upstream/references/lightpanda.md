@@ -223,6 +223,8 @@ AUDIT_SKIPS=1 LIGHTPANDA_BIN=$BIN bundle exec rspec spec/features/session_spec.r
 
 **Always set `LIGHTPANDA_BIN`, including for the pinned release** (`~/.cache/lightpanda/lightpanda-<version>`). Without it, a `lightpanda` on PATH wins over `Binary::DEFAULT_VERSION`: on 2026-12-11 mise put 1.0.8 on PATH mid-session, and runs meant for 1.0.7 silently ran 1.0.8.
 
+Before a pin bump, also run the real Rails apps on the release: `gh workflow run real-apps.yml -f lightpanda_version=<tag>` (the weekly cron stays on the nightly). Locally, `LIGHTPANDA_VERSION=<tag> script/real-app/boot.sh <target>`.
+
 Run them in one background command (`run_in_background`), then extract the audit passes with the script under "Audit obsolete spec skip patterns". The audit run exits 1 by design (every example it selects is a known failure); only the passed count matters. Record the result in the rules file's "Behavior above the floor" header: build, date, `test:all` run count, shared specs green, skip audit N/43.
 
 ## Probe a behavior
