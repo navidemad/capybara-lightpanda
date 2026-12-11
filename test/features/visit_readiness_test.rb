@@ -45,6 +45,22 @@ describe "Browser#go_to readiness fallback" do
     assert_equal "ready", session.find(:css, "#ready").text
   end
 
+  # From Lightpanda #5022 (13027, in 1.0.8) a visit to another fragment of
+  # the current page stays in the document, like Chrome: only
+  # Page.navigatedWithinDocument follows, never the main frame's
+  # frameStoppedLoading. Waiting on the load alone made every such visit
+  # (anchor links, hash routers) cost the 2 s wait before the readyState
+  # poll. On 1.0.7 the visit reloads the page and returns at once.
+  it "returns promptly from a visit to a fragment of the current page" do
+    session.visit("/lightpanda/visit_wait/fragment")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    session.visit("/lightpanda/visit_wait/fragment#section")
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+    assert_operator elapsed, :<, 1, "the fragment visit waited out the load fallback (#{elapsed.round(2)} s)"
+    assert session.current_url.end_with?("/lightpanda/visit_wait/fragment#section"), session.current_url
+  end
+
   # Lightpanda reports an iframe's load as Page.loadEventFired, without a
   # frameId. Taking it for the page's own load let `visit` return while a
   # deferred script was still pending, and the next click hit a page whose

@@ -126,7 +126,7 @@ module Capybara
           deadline = nil
           result = @client.observe_async_command("Page.navigate", navigation_params(url, referrer),
                                                  session_id: @session_id) do |send|
-            deadline = run_navigation(&send)
+            deadline = run_navigation(same_document_url: url, &send)
           end
           return result unless @client.closed?
 
@@ -202,10 +202,17 @@ module Capybara
         # The handler is unsubscribed via `ensure` so a raising trigger doesn't
         # leak a subscription onto the next navigation. Returns the deadline so
         # the caller can decide whether to attempt crash recovery.
-        def run_navigation
+        #
+        # `same_document_url` (go_to only) also ends the wait on a main-frame
+        # Page.navigatedWithinDocument to that URL: from Lightpanda #5022
+        # (13027, in 1.0.8) a Page.navigate to another fragment of the current
+        # page stays in the document and never stops loading, as in Chrome.
+        # Only that URL counts, so a pushState the old page runs while a
+        # cross-document visit is in flight can't end its wait early.
+        def run_navigation(same_document_url: nil)
           starting_url = safe_current_url
           deadline = monotonic_time + @options.timeout
-          with_main_frame_load do |loaded|
+          with_main_frame_load(same_document_url: same_document_url) do |loaded|
             yield
 
             unless loaded.wait([2, @options.timeout].min)
@@ -216,16 +223,21 @@ module Capybara
           deadline
         end
 
-        def with_main_frame_load(*additional_events)
+        def with_main_frame_load(*additional_events, same_document_url: nil)
           loaded = Utils::Event.new
           handler = proc { |params| loaded.set if params["frameId"] == @target_id }
+          same_document = proc do |params|
+            loaded.set if params["frameId"] == @target_id && params["url"] == same_document_url
+          end
           client = @client
           events = ["Page.frameStoppedLoading", *additional_events]
           events.each { |event| client.on(event, &handler) }
+          client.on("Page.navigatedWithinDocument", &same_document) if same_document_url
           begin
             yield loaded
           ensure
             events.each { |event| client.off(event, handler) }
+            client.off("Page.navigatedWithinDocument", same_document) if same_document_url
           end
         end
 
