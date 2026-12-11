@@ -37,6 +37,26 @@
 # entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
 # goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
+solidus-prefers-color-scheme:
+  confidence: confirmed
+  summary: >-
+    Solidus admin links its only stylesheet twice, with media
+    "(prefers-color-scheme: light)" and "(prefers-color-scheme: dark)".
+    Lightpanda evaluates prefers-color-scheme as an unknown feature (false for
+    both, where Chrome matches light), and from #4887 (12702, in 1.0.7) it
+    honors <link media>, so the whole admin stylesheet is dropped and every
+    `.hidden` element shows: the hidden shipping form adds a second visible
+    "Name" field, and the taxon page's `.edit_product` link is not found as
+    visible. A minimal page reproduces it: the sheet applies on 1.0.6 and is
+    dropped on 1.0.7, 1.0.8 and nightly 13148 (verified 2026-12-11).
+    Emulation.setEmulatedMedia is a no-op upstream, so the driver cannot
+    choose a scheme.
+  reference: "lightpanda-io/browser#4887"
+  driver_hint: Run Solidus admin pages with Cuprite (Chrome) until Lightpanda matches prefers-color-scheme.
+  patterns:
+    - 'Ambiguous match, found 2 elements matching visible field "Name"'
+    - 'products/edit/taxons_spec\.rb # .*\nUnable to find visible css "\.edit_product"'
+
 campfire-lexxy-composer-state:
   confidence: confirmed
   summary: >-
