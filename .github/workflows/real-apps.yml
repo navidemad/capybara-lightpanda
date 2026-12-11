@@ -33,7 +33,7 @@ concurrency:
 # regression is seen before it reaches a release. The release itself is
 # guarded by ci.yml's release-channel job.
 env:
-  LIGHTPANDA_VERSION: nightly
+  LIGHTPANDA_VERSION: "1.0.8"
 
 jobs:
   smoke:
