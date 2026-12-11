@@ -453,6 +453,15 @@ Three independent issues:
 - **Drop-on-fix**: implement `scroll_to` via `scrollIntoView`/`scrollTo`, then remove the three patterns.
 - **Upstream issue**: #4849 (open as of 2026-11-29, filed by us), no PR. `fetch` repro in `browser:repro/scroll-extent-positioned/`.
 
+### A70. `prefers-color-scheme` is an unknown media feature — a `<link media="(prefers-color-scheme: light)">` sheet is dropped
+
+- **Today (verified 2026-12-11 on 1.0.7, 1.0.8 and nightly 13148)**: `css/MediaQuery.zig#evalNameValue`/`#evalBoolean` know only width/height/orientation, so `(prefers-color-scheme: light)`, `(prefers-color-scheme)` and `(prefers-reduced-motion: no-preference)` are false (the 17-byte `max_feature_name_len` also cut the names off). Since #4887 (12702) honors `<link media>`, such a sheet is fetched but never applied: `getComputedStyle` keeps `display: block` where 1.0.6 (which ignored `media`) and Chrome give `none`.
+- **Want**: [Media Queries 5 §12](https://www.w3.org/TR/mediaqueries-5/#mf-user-preferences) with no user preference (`light` also stands for that): `prefers-color-scheme` light (boolean true), `prefers-reduced-motion` and `prefers-contrast` no-preference (boolean false). Headless Chrome 159 follows the OS appearance (verified 2026-12-11: dark once macOS switched to dark); with the light appearance or `--blink-settings=preferredColorScheme=1` it gives exactly these values.
+- **Real-world impact**: Solidus admin links its only stylesheet with light/dark media, so the whole admin CSS is dropped (5 real-apps solidus examples fail with `Capybara::Ambiguous`).
+- **Gem workaround**: none possible: `Emulation.setEmulatedMedia` is a no-op stub upstream (wiring it to these features is a possible follow-up).
+- **Drop-on-fix**: nothing gem-side; the solidus real-apps examples pass once the floor includes the fix.
+- **Upstream issue**: #5127, **Upstream PR**: #5128 (open as of 2026-12-11, filed by us). Branch `fix-prefers-color-scheme` (worktree `~/code/upstream/browser-prefers-color-scheme`): `userPreference` in `MediaQuery.zig`, tests `MediaQuery: user preferences report no preference`, `css/media_query_list.html#matchMedia_user_preferences`, `css/media_at_rule_cascade.html#cascade_color_scheme_is_light`, `css/stylesheet_media.html` (light `<link media>`). `fetch` repro in `browser:repro/prefers-color-scheme/`.
+
 ## C. Inherent limitations (out of scope — no rendering engine)
 
 These exist because Lightpanda has no rendering engine, no compositor, no real layout. They are by design: specs that depend on them need a real browser, not this gem.
