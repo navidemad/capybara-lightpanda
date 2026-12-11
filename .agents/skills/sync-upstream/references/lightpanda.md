@@ -79,7 +79,7 @@ git -C $B diff --stat <last-audited-sha> origin/main -- src/server/cdp
 git -C $B diff <last-audited-sha> origin/main -- src/server/cdp/domains | grep -E '^-' | head   # removed dispatch lines?
 ```
 
-An empty or unrelated diff (screenshot mode, AXNode) means the 36 commands and the emitted events are unchanged: say so with the SHA. Fall back to the per-file check below only when a domain file we call into changed.
+An empty or unrelated diff (screenshot mode, AXNode) means the 39 commands and the emitted events are unchanged: say so with the SHA. Fall back to the per-file check below only when a domain file we call into changed.
 
 This is the highest-value check — Lightpanda is in flux and an endpoint we depend on can be removed/renamed without warning. Fetch each domain file via `gh api` or WebFetch on raw GitHub URLs and grep the dispatch enum for every method in `lightpanda-io.md`'s "CDP commands used by the gem" table.
 
@@ -233,7 +233,10 @@ require "capybara-lightpanda"
 html = "<form onsubmit='event.preventDefault(); document.body.dataset.submitted = 1'><input id=i></form>"
 app = ->(_env) { [200, { "content-type" => "text/html" }, [html]] }
 Capybara.server = :puma, { Silent: true }   # :webrick is not installed
-session = Capybara::Session.new(:lightpanda, app)
+# LIGHTPANDA_BIN is read only by test/spec helpers: a probe must pass browser_path itself,
+# or it silently runs the pinned release (verified 2026-12-11).
+Capybara.register_driver(:probe) { |a| Capybara::Lightpanda::Driver.new(a, browser_path: ENV["LIGHTPANDA_BIN"]) }
+session = Capybara::Session.new(:probe, app)
 session.visit("/")
 session.find("#i").send_keys("a\n")
 p session.evaluate_script("document.body.dataset.submitted")
