@@ -644,16 +644,22 @@ module Capybara
       WEBGL_BUILD = Gem::Version.new("12541")
       WEBGL_RELEASE = Gem::Version.new("1.0.7")
       COMPUTED_STYLE_BUILD = Gem::Version.new("12854")
-      private_constant :WEBGL_BUILD, :WEBGL_RELEASE, :COMPUTED_STYLE_BUILD
+      COMPUTED_STYLE_RELEASE = Gem::Version.new("1.0.8")
+      private_constant :WEBGL_BUILD, :WEBGL_RELEASE, :COMPUTED_STYLE_BUILD, :COMPUTED_STYLE_RELEASE
+
+      def supports?(build, release)
+        return @nightly_build >= build if @nightly_build
+
+        !@release.nil? && @release >= release
+      end
 
       def experimental_feature_args
         # The floor supports service workers and animation events. New flags
         # need a version gate because an unknown feature aborts startup.
         features = %w[animation serviceworker]
-        webgl_supported = @nightly_build ? @nightly_build >= WEBGL_BUILD : @release && @release >= WEBGL_RELEASE
-        features << "webgl" if webgl_supported
-        # The first stable release containing #4935 is still to be confirmed.
-        features << "computedstyle" if @nightly_build && @nightly_build >= COMPUTED_STYLE_BUILD
+        features << "webgl" if supports?(WEBGL_BUILD, WEBGL_RELEASE)
+        # #4935 (12854); 1.0.8 is the first release to carry it.
+        features << "computedstyle" if supports?(COMPUTED_STYLE_BUILD, COMPUTED_STYLE_RELEASE)
         features.flat_map { |feature| ["--experimental-features", feature] }
       end
 

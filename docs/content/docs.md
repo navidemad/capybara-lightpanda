@@ -70,7 +70,7 @@ Here is how browser provisioning works:
 
 ### Linux browser requirements { #linux-runtime }
 
-The official Lightpanda 1.0.7 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
+The official Lightpanda 1.0.8 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
 Debian 12 (Bookworm) ships 2.36, so its x86_64 image meets the requirement.
 For arm64, run the browser on Debian 13 (Trixie) or Ubuntu 24.04.
 Check the browser host with `uname -m` and `getconf GNU_LIBC_VERSION`.
@@ -113,8 +113,8 @@ end
 ### Choosing the browser version { #pinning }
 
 Each version of the gem downloads one Lightpanda release: the one it was
-validated against (1.0.7 for this version). It lands in its own
-version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.7`) and is never
+validated against (1.0.8 for this version). It lands in its own
+version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.8`) and is never
 refreshed on age, so the browser changes only when you upgrade the gem. Cache
 that directory in CI and the browser is as reproducible as your `Gemfile.lock`.
 
@@ -123,7 +123,7 @@ To run something else, name it:
 ```ruby
 # spec/support/capybara.rb · or test/support/capybara.rb
 Capybara::Lightpanda::Binary.configure do |binary|
-  binary.required_version = "1.0.7"     # a tag from lightpanda-io/browser/releases
+  binary.required_version = "1.0.8"     # a tag from lightpanda-io/browser/releases
   # binary.required_version = "nightly" # the rolling nightly, refreshed every 24 hours
 end
 ```
@@ -245,8 +245,8 @@ end
 
 Gem-managed browsers enable CSS animation events and the Service Worker API.
 Releases from Lightpanda 1.0.7 and nightly builds from 12541 also get the WebGL
-stub. Nightly builds from 12854 get expanded stylesheet reads through
-`getComputedStyle`.
+stub. Releases from 1.0.8 and nightly builds from 12854 get expanded
+stylesheet reads through `getComputedStyle`.
 The WebGL stub exposes a context for apps that require one and draws nothing.
 You can pass additional flags through `LIGHTPANDA_EXTRA_ARGS`.
 
@@ -266,7 +266,7 @@ end
 lightpanda serve --host 127.0.0.1 --port 9222 \
   --load-resources stylesheet --cdp-max-message-size 104857600 --cdp-allow-timezone-override \
   --experimental-features animation --experimental-features serviceworker \
-  --experimental-features webgl &
+  --experimental-features webgl --experimental-features computedstyle &
 LIGHTPANDA_WS_URL=ws://127.0.0.1:9222/ bundle exec rspec
 ```
 
@@ -285,9 +285,8 @@ Three things change once the browser is yours:
   The example enables runtime time zone changes on the default release.
   Use a dedicated process for tests that change the zone, since the setting
   affects the whole browser. Omit the time zone flag on releases before 1.0.6.
-  The example includes the experimental features supported by 1.0.7. Omit
-  `webgl` on older releases and add `--experimental-features computedstyle`
-  for nightly builds from 12854.
+  The example includes the experimental features supported by 1.0.8. Omit
+  `computedstyle` before 1.0.8 (nightly 12854) and `webgl` before 1.0.7.
 - **So is shutdown.** The driver closes its CDP connection at exit but never
   signals a process it did not start.
 - **The version floor still applies.** The driver asks the endpoint for its
@@ -508,7 +507,7 @@ Use this table to choose which tests to run in Lightpanda and which need Chromiu
 | Screenshots | `save_screenshot` (also `render`) can capture a PNG with approximate layout for failure diagnostics. Use Chromium for pixel comparisons |
 | `scroll_to` | Passing an element calls its native `scrollIntoView`. Alignment depends on the browser version and its approximate layout. Coordinate and named-position scrolling and offsets are unsupported |
 | `resize` | Wired — `page.current_window.resize_to(w, h)` drives the same viewport `window_size` does. **Resize, then visit**: the cascade is fixed at parse time, so `@media` rules don't re-resolve for a document already on screen |
-| CSS `:hover` | `hover` moves the native CDP mouse. JavaScript listeners receive trusted hover events. Browser 1.0.7 does not match the CSS pseudo-class. [Upstream hover support](https://github.com/lightpanda-io/browser/issues/4980) |
+| CSS `:hover` | `hover` moves the native CDP mouse. JavaScript listeners receive trusted hover events. From browser 1.0.8 (nightly 12925), CSS `:hover` matches the hovered element and its ancestors, so stylesheet-only hover menus open. Browser 1.0.7 does not match the pseudo-class |
 | Tabs and windows | One window per session. `open_new_window` / `close_window` raise `NotSupportedByDriverError` and `switch_to_window` raises `NoSuchPageError` — upstream serves a single target per CDP connection ([browser#1962](https://github.com/lightpanda-io/browser/issues/1962)). Drive a second page in its own Capybara session |
 | Shadow DOM | `shadow_root` and `tag_name` on a root work, and finding inside an open shadow root works. `Node#path` doesn't cross shadow boundaries, so Capybara's `:shadow_dom` shared specs stay opted out — treat shadow DOM as usable but not certified |
 | Element geometry | `getBoundingClientRect` is synthesized, not measured — zero for non-rendered elements. So `obscured?` outside the viewport, spatial finders (`near:`, `above:`) and pixel assertions can't work |
