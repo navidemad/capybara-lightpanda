@@ -133,7 +133,7 @@ Step 3. Run
 
 Step 4. Sort the failures
 - Known limit, do not report: the test compares screenshot pixels, pixel positions,
-  real scrolling, a second tab or window, or a menu that only CSS :hover opens.
+  real scrolling, or a second tab or window.
   Full list: https://navidemad.github.io/capybara-lightpanda/docs/#limits
 - Everything else is a real problem. For each one:
   - read the error, `page.driver.browser.console_logs` and
@@ -172,7 +172,6 @@ So a few kinds of tests still need your old driver:
 - tests that compare screenshots
 - tests with pixel positions or real scrolling
 - tests with a second tab
-- tests with a menu that only CSS `:hover` can open
 
 You can keep both drivers in the same app.<br>
 The docs have the [full list](https://navidemad.github.io/capybara-lightpanda/docs/#limits).

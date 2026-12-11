@@ -223,6 +223,14 @@ describe Capybara::Lightpanda::Process do
         assert_equal %w[animation serviceworker webgl], experimental_features
       end
 
+      # 1.0.8 is the first release with #4935: pinned users get the same
+      # stylesheet reads as nightly users, and 1.0.7 never sees the flag it
+      # would reject at startup.
+      it "enables computed styles from release 1.0.8" do
+        process.instance_variable_set(:@release, Gem::Version.new("1.0.8"))
+        assert_equal %w[animation serviceworker webgl computedstyle], experimental_features
+      end
+
       it "leaves WebGL off before its nightly build" do
         process.instance_variable_set(:@nightly_build, Gem::Version.new("12540"))
         assert_equal %w[animation serviceworker], experimental_features

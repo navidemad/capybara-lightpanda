@@ -60,15 +60,20 @@ RSpec.configure do |config|
   audit_skips = ENV["AUDIT_SKIPS"] == "1"
   config.filter_run_when_matching(:skip_audit) if audit_skips
 
-  # The 1.0.7 source is build 12734. It contains HTMLDataListElement.options
-  # (#4850) and legacy pointer drag modifiers (#4851).
-  version_gated_examples = [
-    /#select input with datalist should select an option/,
-    /node #drag_to should simulate (a single|multiple) held down modifier keys?/,
-    /node #drag_to should support key aliases/,
-  ].freeze
-  required_release = Gem::Version.new("1.0.7")
-  required_build = Gem::Version.new("12734")
+  # Examples that pass from a given release, keyed by the release and the
+  # build it was cut from (a nightly or RC prints only the build).
+  # 1.0.7 (12734): HTMLDataListElement.options (#4850) and legacy pointer drag
+  # modifiers (#4851).
+  # 1.0.8 (13033): `obscured:` for nodes outside the viewport, found by
+  # AUDIT_SKIPS on 2026-12-11. 13033 is the lowest build verified, not the
+  # build that fixed it.
+  version_gated_examples = {
+    /#select input with datalist should select an option/ => %w[1.0.7 12734],
+    /node #drag_to should simulate (a single|multiple) held down modifier keys?/ => %w[1.0.7 12734],
+    /node #drag_to should support key aliases/ => %w[1.0.7 12734],
+    /#all with obscured filter should not find nodes on top outside the viewport when false/ => %w[1.0.8 13033],
+    /#all with obscured filter should find top nodes outside the viewport when true/ => %w[1.0.8 13033],
+  }.freeze
   browser_version = nil
 
   # Skip Capybara shared specs that depend on browser features Lightpanda doesn't
@@ -102,10 +107,6 @@ RSpec.configure do |config|
       /node #obscured\? should see elements outside the viewport as obscured/,
       /node #obscured\? should work in frames/,
       /node #obscured\? should work in nested iframes/,
-      # `obscured: true/false` for nodes outside viewport — needs real
-      # geometry & viewport (Page.getLayoutMetrics is hardcoded 1920x1080).
-      /#all with obscured filter should not find nodes on top outside the viewport when false/,
-      /#all with obscured filter should find top nodes outside the viewport when true/,
       # One HTML5 drag example that outruns what Lightpanda can drive (11/13
       # HTML5 examples run: this one and the dragover-clientX/Y spec in
       # `non_browser_behavior_patterns` below are skipped; audited 2026-08-25
@@ -132,15 +133,17 @@ RSpec.configure do |config|
       non_browser_behavior_patterns => "Expects behavior browsers don't have (dragleave together with drop)",
     }.find { |patterns, _| patterns.any? { |re| description =~ re } }&.last
 
-    if version_gated_examples.any? { |pattern| description.match?(pattern) }
+    gate = version_gated_examples.find { |pattern, _| description.match?(pattern) }&.last
+    if gate
       browser_version ||= begin
         path = resolve_browser_path.call
         version = Capybara::Lightpanda::Binary.executable_version!(path)
         Capybara::Lightpanda::Process.check_version!(version) { Capybara::Lightpanda::Binary.update_hint(path) }
       end
       _, build, release = browser_version
+      required_release, required_build = gate.map { |version| Gem::Version.new(version) }
       supported = build ? build >= required_build : release >= required_release
-      skip_reason = "Requires Lightpanda 1.0.7 (build 12734)" unless supported
+      skip_reason = "Requires Lightpanda #{gate[0]} (build #{gate[1]})" unless supported
     end
 
     if skip_reason
