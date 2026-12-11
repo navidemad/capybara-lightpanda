@@ -1,0 +1,5 @@
+./spec/features/admin/orders/new_order_spec.rb # New Order adding new item to the order inventory items show up just fine and are also registered as shipments
+./spec/features/admin/orders/new_order_spec.rb # New Order can create split payments
+./spec/features/admin/orders/new_order_spec.rb # New Order completes new order succesfully without using the cart
+./spec/features/admin/orders/new_order_spec.rb # New Order start by customer address completes order fine
+./spec/features/admin/products/edit/taxons_spec.rb # Product Display Order managing display order should allow an admin to manage display order (taxons)
