@@ -198,22 +198,13 @@ module Capybara
       # failed with TargetAlreadyLoaded, #1962). So there is exactly one
       # window and its handle is the CDP target id.
       #
-      # Resizing drives Emulation.setDeviceMetricsOverride, so it is real for
-      # window.innerWidth/innerHeight and for what `matchMedia` reports. Two
-      # limits worth knowing before writing a responsive spec:
+      # Resize before visiting to exercise responsive CSS on every supported
+      # version. A live resize updates matchMedia immediately, but only builds
+      # from 13283 also re-evaluate stylesheet breakpoints on the current page.
       #
-      #   1. It is not layout. Element geometry stays synthetic, so a resize
-      #      changes which CSS branch applies, never where anything sits.
-      #   2. `@media` rules do NOT re-resolve for the document already on
-      #      screen — Lightpanda fixes the cascade at parse time and a metrics
-      #      change doesn't invalidate it. So resize, THEN visit:
-      #
-      #        page.current_window.resize_to(375, 667)
-      #        visit "/pricing"   # parses under the new metrics
-      #        assert_selector "#mobile-cta"
-      #
-      #      Resizing without re-visiting leaves `matchMedia` and the rendered
-      #      branch disagreeing. See Browser#set_viewport for the verification.
+      #   page.current_window.resize_to(375, 667)
+      #   visit "/pricing"
+      #   assert_selector "#mobile-cta"
 
       def current_window_handle
         browser.target_id

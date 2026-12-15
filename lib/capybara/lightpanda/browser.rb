@@ -759,40 +759,13 @@ module Capybara
         end
       end
 
-      # Apply the `window_size` option as a JS-visible viewport: it drives
-      # window.innerWidth/innerHeight and the viewport `matchMedia` / `@media`
-      # evaluate against, so responsive branches resolve at the requested size.
-      # It is NOT layout — Lightpanda has no rendering engine, so nothing
-      # reflows and getBoundingClientRect stays synthetic.
-      #
-      # Re-applied on every create_page rather than once at connect. The
-      # override lives on the CDP-connection-scoped Browser upstream, so it
-      # already survives Driver#reset!'s disposeBrowserContext; re-sending is
-      # one idempotent call that also covers the reconnect path, where the
-      # connection (and therefore the override) is genuinely new.
-      #
-      # window_size is validated in Options#initialize, which runs before the
-      # process is spawned — a bad value must not leave an orphaned browser
-      # behind, and raising from here would (Browser#initialize starts the
-      # process before create_page ever runs).
-      #
-      # Public (declared below the private section via `public :set_viewport`)
-      # because Driver#resize_window_to drives it mid-test: with no arguments
-      # it re-applies the configured size, which is what create_page wants.
-      # SHARP EDGE, verified 2026-07-25 on nightly 8285: this updates
-      # window.innerWidth/innerHeight and what `matchMedia` reports
-      # immediately, but it does NOT re-resolve `@media` rules for the document
-      # already loaded. Lightpanda fixes the cascade when a document is parsed
-      # and nothing invalidates it on a metrics change, so a page loaded at
-      # 1920 keeps rendering its desktop branch even while `matchMedia`
-      # ("(max-width: 500px)") reports true. Navigating (Driver#visit) parses
-      # under the new metrics and resolves correctly.
-      #
-      # No workaround shipped on purpose. DOM/CSSOM mutations look like they
-      # force a re-cascade but don't survive scrutiny (the probe that suggested
-      # otherwise had been contaminated by the previous iteration's viewport),
-      # so anything here would be a guess dressed up as a fix. Driver's window
-      # methods document the resize-then-visit shape instead.
+      # Validate window_size in Options before spawning a process. A failure
+      # during page creation could otherwise leave an orphaned browser.
+      # create_page reapplies the configured viewport after reset and reconnect.
+      # Driver#resize_window_to supplies dimensions for the current document.
+      # matchMedia updates immediately. Stylesheets also follow the live viewport
+      # from Lightpanda #5138 (build 13283). Resize before visiting for portable
+      # results on older versions, including 1.0.9.
       def set_viewport(width = nil, height = nil)
         width, height = @options.window_size if width.nil? || height.nil?
         page_command("Emulation.setDeviceMetricsOverride", width: width, height: height)
