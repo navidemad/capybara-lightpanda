@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.23.2] - 2026-12-15
+
+### Changed
+
+- The driver now downloads Lightpanda 1.0.9 by default. CSS-only hover menus open on hover, and charts that capture the pointer can track drags outside their bounds.
+
+### Fixed
+
+- Visiting another anchor on the same page no longer waits for a full page load on Lightpanda 1.0.8 and later.
+
 ## [0.23.1] - 2026-12-07
 
 ### Added
