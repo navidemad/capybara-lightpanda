@@ -207,8 +207,9 @@ Nightly 13271 (after 1.0.9). Targeted macOS arm64 checks on 2026-12-15.
 |---|---|---|
 | #4371 | Hit testing | An empty block can obscure a positioned sibling on 1.0.4. Layered hit testing clears the symptom from 12260. |
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
-| #4972 | Editing | Ctrl+End leaves the caret at the start of Advent comments and replies. The edits prepend text instead of appending it. |
-| #5162 | Styles | A focused parent matches `:focus-within` but ignores `outline-style: solid`. GoodJob also needs `outline` shorthand expansion. Even without a pseudo-class, `outline: 3px solid red` gives `outlineStyle === "none"` while the longhand works (1.0.9, 13271 and 13293). |
+| #4972 | Editing | Ctrl+End leaves the caret at the start of Advent comments and replies. Both original edit examples passed on Linux arm64 with [#4978](https://github.com/lightpanda-io/browser/pull/4978#issuecomment-7737506006) applied to 13293. The patch leaves macOS Ctrl+End unchanged. |
+| #5162 | Styles | A parent matches `:focus-within` but ignores `outline-style: solid`. [#5184](https://github.com/lightpanda-io/browser/pull/5184#issuecomment-7737506823) fixes the longhand in isolation. GoodJob also needs #5197. |
+| #5197 | Styles | Even without a pseudo-class, `outline: 3px solid red` gives `outlineStyle === "none"` on 1.0.9, 13271 and 13293. With [#5198](https://github.com/lightpanda-io/browser/pull/5198) and #5184 together on Linux arm64, GoodJob passed the focus checks, then measured a 32px control where it expects at least 38px. |
 | #5171 | Isolation | Same-origin pages in one context share sessionStorage. Check before adding popup support. |
 | #5192 | Memory | Long-lived SPAs can retain detached DOM nodes until page teardown. |
 | #5194 | Requests | Pending XHR and FileReader wrappers can lose custom properties after GC. |
