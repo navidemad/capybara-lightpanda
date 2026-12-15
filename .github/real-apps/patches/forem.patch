@@ -55,6 +55,14 @@ diff --git a/config/boot.rb b/config/boot.rb
 +# Rails 7.0 reads Logger::Severity during boot. concurrent-ruby >= 1.3.5 no longer loads it.
 +require "logger"
  require "bootsnap/setup" # Speed up boot time by caching expensive operations.
+diff --git a/spec/spec_helper.rb b/spec/spec_helper.rb
+--- a/spec/spec_helper.rb
++++ b/spec/spec_helper.rb
+@@ -1,3 +1,4 @@
+ require "dotenv/load"
++require "logger" # RSpec loads Active Support before config/boot.rb.
+ require "active_support"
+ require "active_support/testing/time_helpers"
 diff --git a/spec/support/initializers/cuprite.rb b/spec/support/initializers/cuprite.rb
 index 6860b14..f109b7b 100644
 --- a/spec/support/initializers/cuprite.rb
