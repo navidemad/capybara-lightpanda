@@ -16,7 +16,6 @@ describe "real-apps check_baseline.rb" do
   script = File.join(root, ".github/real-apps/check_baseline.rb")
   aggregate = File.join(root, ".github/real-apps/aggregate_baseline.rb")
   baseline = File.readlines(File.join(root, ".github/real-apps/baselines/goodjob.txt"), chomp: true)
-  drag = baseline.find { |key| key.include?("dragging the index chart") }
   controls = baseline.find { |key| key.include?("standard-size range controls") }
 
   report = lambda do |failures|
@@ -28,11 +27,8 @@ describe "real-apps check_baseline.rb" do
     { "summary" => { "example_count" => 25, "errors_outside_of_examples_count" => 0 }, "examples" => examples }
   end
 
-  diagnosed = report.call(
-    [[drag, 'expected "/good_job/performance?chart_range=1h" to match /chart_start=/'],
-     [controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"],]
-  )
-  unrelated = report.call([[drag, "Capybara::ElementNotFound: Unable to find css \".chart\""]])
+  diagnosed = report.call([[controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"]])
+  unrelated = report.call([[controls, "Capybara::ElementNotFound: Unable to find the range input"]])
 
   run = lambda do |payload, env = {}, target = "goodjob"|
     Dir.mktmpdir do |dir|
@@ -44,11 +40,10 @@ describe "real-apps check_baseline.rb" do
     end
   end
 
-  it "keeps the diagnosed failures green in strict mode, with the Cuprite hints" do
+  it "accepts the known outline failure in strict mode and suggests Cuprite" do
     out, code = run.call(diagnosed, "STRICT_CAUSES" => "1")
 
     assert_equal 0, code, out
-    assert_match(/goodjob-chart-drag .* — Run chart drags .* with Cuprite/, out)
     assert_match(/goodjob-focus-outline .* — Run focus outline/, out)
     refute_match(/undiagnosed/, out)
   end
@@ -78,7 +73,7 @@ describe "real-apps check_baseline.rb" do
     assert_equal 0, lenient
     assert_equal 1, strict
     assert_includes out, "undiagnosed reason"
-    assert_includes out, drag
+    assert_includes out, controls
     refute_match(/Cuprite/, out)
   end
 
@@ -86,7 +81,7 @@ describe "real-apps check_baseline.rb" do
     out, code = run.call(unrelated, "STRICT_CAUSES" => "1", "CHECK_FORMAT" => "json")
 
     assert_equal 1, code
-    assert_equal [drag], JSON.parse(out).fetch("unexplained")
+    assert_equal [controls], JSON.parse(out).fetch("unexplained")
   end
 
   it "names the targets that produced no report in the roll-up" do

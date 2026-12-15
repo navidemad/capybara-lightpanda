@@ -1,6 +1,6 @@
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-15 at `b47424a0f` (13293). Published macOS arm64 nightly `deaaaf9e4` (13271). Latest release 1.0.9 (2026-12-14, `ef4003498`, 13186) matches rc1. The gem pins 1.0.8 (`dc2af9568`, 13033).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-15 at `b47424a0f` (13293). Published macOS arm64 nightly `deaaaf9e4` (13271). Latest release 1.0.9 (2026-12-14, `ef4003498`, 13186) matches rc1. The gem pins 1.0.9.
 
 ## Version and transport constraints
 
@@ -184,10 +184,10 @@ Release 1.0.8 (12735–13033). Validated 2026-12-11 on macOS arm64 before pinnin
 - Hit testing puts an in-flow child of a positioned `z-index: auto` box below that box's positioned descendants (#5043, 13013), so a later `<label>` no longer obscures a custom checkbox. Layout: default sizes for text controls (#5010, 12964), flex-grow from the base size (#5040, 13007), `display: contents` children in their flex line (#5006, 12956). Rects shift again.
 - The `Cookie` header in `Network.requestWillBeSent` keeps its last character (#5012, 12978).
 
-Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, shared suite green, skip audit 0/8). Requests recorded traffic and HTTP status across reset, an attachment downloaded and an empty UA restored the default. The [real-app run](https://github.com/navidemad/capybara-lightpanda/actions/runs/49549689297) still had five Solidus failures, three Advent failures and one GoodJob failure. Forem failed during Rails boot.
+Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, shared suite green, skip audit 0/8). Requests recorded traffic and HTTP status across reset, an attachment downloaded and an empty UA restored the default. The [real-app run](https://github.com/navidemad/capybara-lightpanda/actions/runs/49549689297) still had five Solidus failures, three Advent failures and one GoodJob failure. Forem initially failed during Rails boot. With #406 the [1.0.9 rerun](https://github.com/navidemad/capybara-lightpanda/actions/runs/49551258371) had zero failures in 228 examples, 18 pending.
 
 - Per-session Network and Runtime events (#5035, 13035; #5076, 13085; see Multi-target CDP). Muted cross-origin script errors (#4730/#4788, 13112/13114; see Errors). An empty UA override clears it (#5074, 13068).
-- Pointer Capture API (#5093, 13148, closes #4568) directs pointer input to the capture target, enabling GoodJob chart drags. The 1.0.8 pin still lacks capture.
+- Pointer Capture API (#5093, 13148, closes #4568) directs pointer input to the capture target, enabling GoodJob chart drags. Both chart drag examples pass on the 1.0.9 pin.
 - Shadow trees match only their own stylesheets, with `:host` (#5066, 13072; #5090, 13124), and `adoptedStyleSheets` apply (#5086, 13120): visibility inside web components follows their own CSS. `innerHTML` inserting `<style>`/`<link>` now applies and loads them (#5060, 13044).
 - `<noscript>` and closed `<details>` content stay hidden under an author `display` (#5094, 13155); `content-visibility: hidden` and `hidden="until-found"` hide content from checkVisibility/innerText (#5097, 13136). Matches Chrome; `has_text?` can stop matching text a stale page showed.
 - A timer-queued navigation holds `LP.waitUntil settled` (#5091, 13128). `rejectionhandled` carries the reason (#5080, 13079). `performance.mark`/`measure` exist (#5095, 13134). `select.item()`/`namedItem()`/`select[i]` (#5079, 13077).
@@ -208,7 +208,7 @@ Nightly 13271 (after 1.0.9). Targeted macOS arm64 checks on 2026-12-15.
 | #4371 | Hit testing | An empty block can obscure a positioned sibling on 1.0.4. Layered hit testing clears the symptom from 12260. |
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
 | #4972 | Editing | Ctrl+End leaves the caret at the start of Advent comments and replies. The edits prepend text instead of appending it. |
-| #5162 | Styles | A focused child makes its parent match `:focus-within` but the stylesheet outline stays `none` (GoodJob, reproduced on 1.0.9, 13271 and 13293). |
+| #5162 | Styles | A focused parent matches `:focus-within` but ignores `outline-style: solid`. GoodJob also needs `outline` shorthand expansion. Even without a pseudo-class, `outline: 3px solid red` gives `outlineStyle === "none"` while the longhand works (1.0.9, 13271 and 13293). |
 | #5171 | Isolation | Same-origin pages in one context share sessionStorage. Check before adding popup support. |
 | #5192 | Memory | Long-lived SPAs can retain detached DOM nodes until page teardown. |
 | #5194 | Requests | Pending XHR and FileReader wrappers can lose custom properties after GC. |
