@@ -17,7 +17,7 @@ describe "real-apps check_baseline.rb" do
   aggregate = File.join(root, ".github/real-apps/aggregate_baseline.rb")
   baseline = File.readlines(File.join(root, ".github/real-apps/baselines/goodjob.txt"), chomp: true)
   drag = baseline.find { |key| key.include?("dragging the index chart") }
-  columns = baseline.find { |key| key.include?("column aligned") }
+  controls = baseline.find { |key| key.include?("standard-size range controls") }
 
   report = lambda do |failures|
     examples = failures.map do |key, message|
@@ -30,16 +30,16 @@ describe "real-apps check_baseline.rb" do
 
   diagnosed = report.call(
     [[drag, 'expected "/good_job/performance?chart_range=1h" to match /chart_start=/'],
-     [columns, "expected: [] got: [\"header 0,480,2400 vs body 0,480,1440\"]"],]
+     [controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"],]
   )
   unrelated = report.call([[drag, "Capybara::ElementNotFound: Unable to find css \".chart\""]])
 
-  run = lambda do |payload, env = {}|
+  run = lambda do |payload, env = {}, target = "goodjob"|
     Dir.mktmpdir do |dir|
       path = File.join(dir, "report.json")
       File.write(path, JSON.generate(payload))
       out, status = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil, "GITHUB_WORKSPACE" => nil }.merge(env),
-                                    RbConfig.ruby, script, "goodjob", path)
+                                    RbConfig.ruby, script, target, path)
       [out, status.exitstatus]
     end
   end
@@ -49,8 +49,26 @@ describe "real-apps check_baseline.rb" do
 
     assert_equal 0, code, out
     assert_match(/goodjob-chart-drag .* — Run chart drags .* with Cuprite/, out)
-    assert_match(/goodjob-chart-rendering .* — Run rendered alignment/, out)
+    assert_match(/goodjob-focus-outline .* — Run focus outline/, out)
     refute_match(/undiagnosed/, out)
+  end
+
+  it "accepts the reversed comment edit but flags a missing or unsaved comment" do
+    key = File.readlines(File.join(root, ".github/real-apps/baselines/advent.txt"), chomp: true)
+              .find { |entry| entry.include?("edits and deletes a comment") }
+    expected = 'expected to find visible css ".content" with text "Read it twice (and loved it)"'
+    env = { "STRICT_CAUSES" => "1", "CHECK_FORMAT" => "json" }
+
+    reversed = report.call([[key, %(#{expected} but there were no matches. Also found " (and loved it)Read it twice")]])
+    out, code = run.call(reversed, env, "advent")
+    assert_equal 0, code, out
+    assert_equal "advent-editor-caret", JSON.parse(out).fetch("attributions").fetch(key)
+
+    ["", ' Also found "Read it twice"'].each do |actual|
+      out, code = run.call(report.call([[key, expected + actual]]), env, "advent")
+      assert_equal 1, code, out
+      assert_equal [key], JSON.parse(out).fetch("unexplained")
+    end
   end
 
   it "lets an unrelated failure of a known example pass only outside strict mode" do

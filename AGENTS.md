@@ -86,6 +86,10 @@ For Linux loader, libc or distro-specific browser failures, use [the distro prob
 
 To reproduce a real-apps CI failure locally, use the boot harness rather than setting the app up by hand: `script/real-app/boot.sh <target>` then `script/real-app/spec.sh <target> <spec> -e "<example>"`. It ports `.github/workflows/real-apps.yml` step for step (reading the matrix out of it, so it can't drift), captures `console_logs` + `network.traffic` per failing example, and names the `causes.yml` entry the failure matches. See `script/real-app/README.md`.
 
+For Advent, keep spec paths first in the local RSpec command. The app scans
+`ARGV.join` for a word boundary before `spec/system`. After `--out report.json`
+it sees `report.jsonspec/system` and selects zero examples (verified 2026-12).
+
 For the Advent target, load the SQLite test schema directly. On a fresh database
 `db:prepare` also seeds demo users and questions, which collide with the specs'
 usernames and publication dates. If running checkouts side by side, give each
