@@ -5,13 +5,8 @@ require_relative "../test_helper"
 # The `window_size` option, applied via Browser#set_viewport ->
 # Emulation.setDeviceMetricsOverride (upstream PR #2664).
 #
-# Why this matters, and what it deliberately does NOT claim: Lightpanda has no
-# rendering engine, so this is a *JS-visible* viewport only. It moves
-# window.innerWidth/innerHeight and the viewport `matchMedia` / `@media`
-# evaluate against — enough for responsive branches to resolve at the requested
-# size — while getBoundingClientRect stays synthetic and nothing reflows. The
-# assertions below are therefore all about which CSS branch wins, never about
-# geometry.
+# Check which CTA the user can find at the configured breakpoint. Layout
+# geometry is approximate and can change between browser versions.
 describe "Capybara::Lightpanda viewport" do
   Capybara.register_driver(:lightpanda_mobile) do |app|
     Capybara::Lightpanda::Driver.new(
@@ -55,14 +50,7 @@ describe "Capybara::Lightpanda viewport" do
     # flipped. Before it, a mid-test resize moved innerWidth and what
     # matchMedia reports but no listener ever ran — responsive JS (nav
     # collapse, chart re-layout) silently kept its desktop state.
-    #
-    # What #3378 does NOT change, and this example deliberately does not
-    # claim: the `@media` *cascade* of the already-loaded document. Lightpanda
-    # fixes it at parse time (see Driver#resize_window_to's comment), so after
-    # the resize the JS side says mobile while the CSS branch is still
-    # desktop; only a navigation re-resolves it. The last two assertions pin
-    # that documented resize-then-visit shape so the split can't drift
-    # unnoticed (verified 2026-09-06 on main 9213).
+    # window_test.rb checks the separate, version-dependent stylesheet behavior.
     it "fires matchMedia change listeners when a resize crosses the breakpoint" do
       assert_equal "", session.find("#mq-log").text
 
@@ -70,12 +58,8 @@ describe "Capybara::Lightpanda viewport" do
 
       assert_equal "change:true;", session.find("#mq-log").text
       assert session.evaluate_script("window.matchMedia('(max-width: 500px)').matches")
-      # Cascade still desktop until the next navigation — documented, not a bug here.
-      assert_equal "desktop-cta", session.find_link("Get started")[:id]
-
-      session.visit("/lightpanda/viewport")
-
-      assert_equal "mobile-cta", session.find_link("Get started")[:id]
+      session.current_window.resize_to(1440, 900)
+      assert_equal "change:true;change:false;", session.find("#mq-log").text
     end
   end
 

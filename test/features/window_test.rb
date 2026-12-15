@@ -14,9 +14,8 @@ require_relative "../test_helper"
 # via the `window_size` driver option. viewport_test.rb covers that static
 # path; this covers changing it at runtime.
 #
-# The contract has a sharp edge that the tests below pin deliberately: a resize
-# updates `matchMedia` at once but does not re-resolve `@media` for the
-# document already on screen. Resize, then visit.
+# Older builds need a visit to apply the new CSS breakpoint. Check both the
+# portable resize-then-visit sequence and changes to a live document.
 describe "Capybara::Lightpanda window API" do
   let(:session) { TestSessions::Lightpanda }
   let(:driver) { session.driver }
@@ -64,9 +63,6 @@ describe "Capybara::Lightpanda window API" do
       refute session.evaluate_script('window.matchMedia("(max-width: 500px)").matches')
     end
 
-    # The payoff: both breakpoints exercised in one example, which the static
-    # `window_size` driver option can't do. The re-visit is load-bearing, not
-    # incidental — see the next test.
     it "flips which @media branch renders, when the page is visited after the resize" do
       session.current_window.resize_to(375, 667)
       session.visit("/lightpanda/viewport")
@@ -77,21 +73,22 @@ describe "Capybara::Lightpanda window API" do
       assert_equal "desktop-cta", session.find_link("Get started")[:id]
     end
 
-    # Pins the upstream limitation so we notice if it ever gets fixed: the
-    # cascade is resolved when the document is parsed and a metrics change
-    # doesn't invalidate it, so matchMedia and the rendered branch disagree
-    # until the next navigation. If this test starts failing, Lightpanda
-    # learned to re-cascade — drop it and fold the assertion into the test
-    # above (and simplify Driver's "-- Window Support --" comment).
-    it "does NOT re-resolve @media for the document already on screen" do
+    it "updates the visible link in place on browsers with live stylesheet breakpoints" do
+      browser = driver.browser
+      # Lightpanda #5138 invalidates the cascade when a media query flips.
+      live = if browser.nightly_build
+               browser.nightly_build >= Gem::Version.new("13283")
+             else
+               browser.release && browser.release > Gem::Version.new("1.0.9")
+             end
       assert_equal "desktop-cta", session.find_link("Get started")[:id]
 
       session.current_window.resize_to(375, 667)
+      assert session.evaluate_script('window.matchMedia("(max-width: 500px)").matches')
+      assert_equal live ? "mobile-cta" : "desktop-cta", session.find_link("Get started")[:id]
 
-      assert session.evaluate_script('window.matchMedia("(max-width: 500px)").matches'),
-             "matchMedia should be live even though the cascade is not"
-      assert_equal "desktop-cta", session.find_link("Get started")[:id],
-                   "cascade unexpectedly re-resolved — upstream may have fixed this"
+      session.current_window.resize_to(1440, 900)
+      assert_equal "desktop-cta", session.find_link("Get started")[:id]
     end
 
     # Window#resize_to polls #size until two consecutive reads agree, and
