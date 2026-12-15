@@ -37,20 +37,6 @@
 # entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
 # goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
-goodjob-chart-drag:
-  confidence: confirmed
-  summary: >-
-    The coordinate mouse delivers trusted pointer events to the chart canvas.
-    On a browser without setPointerCapture, the chart's pointerdown handler
-    throws before it installs the move and release listeners. The URL retains
-    the original preset or the upper-edge navigation marker.
-    Pointer capture landed in build 13148 (1.0.9). The 1.0.8 pin still lacks it.
-  reference: "lightpanda-io/browser#5093"
-  driver_hint: Run chart drags requiring pointer capture with Cuprite (Chrome).
-  patterns:
-    - 'dragging the index chart\nexpected "/good_job/performance\?chart_range=1h" to match /chart_start=/'
-    - 'upper-edge drag without crossing the four-digit canonical boundary\nexpected "/good_job/performance\?[^"]*after_at=drag-navigation-marker[^"]*" not to match /after_at=/'
-
 goodjob-focus-outline:
   confidence: confirmed
   summary: >-
