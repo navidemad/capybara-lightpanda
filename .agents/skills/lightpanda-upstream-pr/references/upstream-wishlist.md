@@ -453,6 +453,12 @@ Three independent issues:
 - **Drop-on-fix**: implement `scroll_to` via `scrollIntoView`/`scrollTo`, then remove the three patterns.
 - **Upstream issue**: #4849 (open as of 2026-11-29, filed by us), no PR. `fetch` repro in `browser:repro/scroll-extent-positioned/`.
 
+### A70. Color-scheme stylesheets in Solidus admin (fixed in build 13198)
+
+- **Upstream** [#5127](https://github.com/lightpanda-io/browser/issues/5127) closed. [#5128](https://github.com/lightpanda-io/browser/pull/5128) merged on 2026-12-13. Lightpanda defaults to `light` and reports `no-preference` for reduced motion and contrast. Chrome can follow the OS appearance.
+- **Affected versions** From #4887 (12702) through 13197, including releases 1.0.7–1.0.9, Lightpanda honors link media queries but matches neither light nor dark. Solidus links its admin CSS under both conditions. Losing both sheets exposes hidden fields and makes the Name locator ambiguous.
+- **Verification** A light-only stylesheet failed on 1.0.9 and applied on nightly 13271 (2026-12-15). The [nightly Solidus run](https://github.com/navidemad/capybara-lightpanda/actions/runs/49427485302) reported 338 examples with zero failures and one pending. Keep the nightly baseline empty. The driver has no workaround to remove.
+
 ## C. Inherent limitations (out of scope — no rendering engine)
 
 These exist because Lightpanda has no rendering engine, no compositor, no real layout. They are by design: specs that depend on them need a real browser, not this gem.
