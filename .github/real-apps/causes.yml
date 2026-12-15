@@ -40,9 +40,11 @@
 goodjob-focus-outline:
   confidence: confirmed
   summary: >-
-    The range input gets focus and its parent matches :focus-within, but the
-    stylesheet rule leaves outlineStyle at "none". An unconditional rule
-    reports "solid" on the same page (1.0.9, nightly 13271 and build 13293).
+    The range input gets focus and its parent matches :focus-within.
+    Two gaps affect the outline on 1.0.9, nightly 13271 and build 13293.
+    A focused parent ignores outline-style: solid (#5162), and even an
+    unconditional outline: 3px solid red leaves outlineStyle at "none".
+    Only the unconditional longhand reports "solid".
   reference: "lightpanda-io/browser#5162"
   driver_hint: Run focus outline assertions with Cuprite (Chrome).
   patterns:
