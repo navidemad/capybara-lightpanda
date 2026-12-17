@@ -57,14 +57,19 @@ lines << "# Real-apps baseline roll-up"
 lines << ""
 lines << "**#{total_fixed} fixed**, **#{total_new} new failures** across #{ok.size} target(s)."
 lines << ""
-lines << "| Target | Examples | Failed | Baseline | New | Fixed |"
-lines << "| --- | --: | --: | --: | --: | --: |"
+lines << "Of #{ok.sum { |r| r['examples'] }} reported examples, **#{ok.sum { |r| r['passed'] }} passed**, " \
+         "**#{ok.sum { |r| r['pending'] }} pending**, " \
+         "**#{ok.sum { |r| r['failed'] }} failed**"
+lines << ""
+lines << "| Target | Examples | Passed | Pending | Failed | Baseline | New | Fixed |"
+lines << "| --- | --: | --: | --: | --: | --: | --: | --: |"
 ok.each do |r|
   fixed_cell = r["fixed"].empty? ? "0" : "✅ #{r['fixed'].size}"
   new_cell = r["new"].empty? ? "0" : "❌ #{r['new'].size}"
-  lines << "| #{r['target']} | #{r['examples']} | #{r['failed']} | #{r['baseline']} | #{new_cell} | #{fixed_cell} |"
+  lines << "| #{r['target']} | #{r['examples']} | #{r['passed']} | #{r['pending']} | #{r['failed']} | " \
+           "#{r['baseline']} | #{new_cell} | #{fixed_cell} |"
 end
-errored.each { |r| lines << "| #{r['target']} | — | — | — | ⚠️ report missing/crashed | — |" }
+errored.each { |r| lines << "| #{r['target']} | — | — | — | — | — | ⚠️ report missing/crashed | — |" }
 
 # Matrix entries skipped by the `targets` input (or that died before writing a
 # report) leave no artifact, yet their jobs show green. Name them.
