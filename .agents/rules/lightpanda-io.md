@@ -197,11 +197,15 @@ Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, s
 - With `--experimental-features computedstyle`, `getComputedStyle` resolves `font-size` and lengths (#5092/#5101, 13130/13144) and `background-image` (#5063, 13048). The cascade honors `@layer` (#5077, 13165) and innerText preserves `white-space: pre-line` newlines (#5096, 13174).
 - Page.getLayoutMetrics includes scroll offsets (#5120, 13169). Popups are separate pages (#5121, 13180) but do not yet announce their targets. The gem leaves experimental privatecache off.
 
-Post-1.0.9 builds. The live breakpoint and Solidus color-scheme examples passed on macOS arm64 with 1.0.10-rc1 and nightly 13395. Stable releases take a separate version check.
+1.0.10-rc1 (13365). On macOS arm64, all 936 Minitest cases and 1,435 active shared examples passed (2026-12-17). The skip audit forced the eight pending examples to run and all eight still failed. The live breakpoint and Solidus color-scheme examples passed on both RC1 and nightly 13395. Stable releases take a separate version check.
+
+Capybara’s feature filters exclude another 89 examples before the skip audit. With those filters lifted on RC1, 30 passed (download 1/1, hover 3/3, spatial 6/8, scroll 8/16, windows 12/61). The CSV fixture uses an anchor with `download` and also passed on 1.0.4. All three hover examples passed on 1.0.8 and 1.0.9 and failed on 1.0.4 and 1.0.7.
+
+The [Linux RC1 matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50174515799) passed all five Solidus and three Advent examples that [failed on 1.0.9](https://github.com/navidemad/capybara-lightpanda/actions/runs/49556084797). GoodJob still expects a solid focus outline and gets none (#5197).
 
 - From #5128 (13198), media queries match light and report no preference for reduced motion and contrast. Builds 12702–13197 honor link media but match neither color scheme, so Solidus loses both admin stylesheets. Emulation.setEmulatedMedia remains a no-op.
-- From #4977 (13240), showModal() focuses the dialog’s autofocus field on both tested binaries. The original Advent keyboard gallery failed on 1.0.9 and passed on 13271 and 13293.
-- In contenteditable, Home/End reach hard line boundaries from #4978 (13334). Ctrl+Home/End reach the host boundaries on Linux and Windows only. Both Advent edits [passed on patched Linux arm64](https://github.com/lightpanda-io/browser/pull/4978#issuecomment-7737506006). Recheck on the published Linux binary.
+- From #4977 (13240), showModal() focuses the dialog’s autofocus field on both tested binaries. This lets the Advent gallery handle arrow keys.
+- In contenteditable, Home/End reach hard line boundaries from #4978 (13334). Ctrl+Home/End reach the host boundaries on Linux and Windows only. The Advent comment and reply editors depend on Ctrl+End.
 - Rule subjects can use `:focus-within` from #5184 (13339) and `:focus`/`:target` from #5217 (13372). The parent’s outline longhand after focusing its child worked on both binaries. Only the nightly applied the input’s `:focus` color and replaced the field value via the CDP selectAll command.
 - Pending XHR and FileReader keep their JS properties across GC from #5208 (13363).
 - Network.emulateNetworkConditions switched navigator.onLine to false on 13271 and reset restored it. 1.0.9 rejects offline mode. Download filenames from URLs and Content-Disposition are percent-decoded from #5141 (13211).
