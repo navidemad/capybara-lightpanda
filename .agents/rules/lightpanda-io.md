@@ -1,6 +1,6 @@
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-15 at `b47424a0f` (13293). Published macOS arm64 nightly `deaaaf9e4` (13271). Latest release 1.0.9 (2026-12-14, `ef4003498`, 13186) matches rc1. The gem pins 1.0.9.
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-17 at `67e94d354` (13399). Published macOS arm64 nightly `89cfd3ca6` (13395) and 1.0.10-rc1 `eced51f07` (13365). The gem pins the latest stable release, 1.0.9 (`ef4003498`, 13186).
 
 ## Version and transport constraints
 
@@ -12,7 +12,7 @@ Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-
 
 ## CDP commands used by the gem
 
-All **39 distinct literal commands** below are admitted in 1.0.8, 1.0.9, nightly 13271 and main 13293. The 14 Zig-emitted events and two V8 inspector events still have their emission paths. Call sites are under `lib/capybara/lightpanda/`, including multiline command/page_command calls and the `execute_cdp` calls of `selenium_compat.rb`'s document-scoped cookie helpers (`Network.getCookies`/`setCookies`). Runtime's evaluate/callFunctionOn/getProperties/releaseObject go through `sendInspector` → `Target.callInspector` → V8, not separate Zig handlers.
+All **39 distinct literal commands** have dispatch paths on the floor, 1.0.9, 1.0.10-rc1, nightly 13395 and main 13399. The inventory includes `selenium_compat.rb`’s document-scoped cookie helpers. Runtime evaluate/callFunctionOn/getProperties/releaseObject pass through `sendInspector` → `Target.callInspector` → V8.
 
 **Multi-target CDP.** Each Target has an inspector context group. The root frame id equals target_id, which navigation relies on. Context disposal closes all targets. Target.createTarget caps the count at 16 through 1.0.9 and 32 from #5151 (13263). The driver exposes one window. The gem leaves experimental sharedbrowser off.
 
@@ -65,6 +65,9 @@ DOM.getFrameOwner            DOM.getOuterHTML            DOM.requestNode
 Input.dispatchTouchEvent
 Input.setInterceptDrags      Input.dispatchDragEvent (external text drag only, no files or native dragstart)
 Page.frameDetached (event, removed iframes)
+Page.setInterceptFileChooserDialog → Page.fileChooserOpened (#5170, 13348, trusted activation)
+Page.javascriptDialogClosed (#5200, 13357, immediate result/userInput, keep LP pre-arm)
+Input.dispatchKeyEvent {commands: ["selectAll"]} (#5220, 13388, only selectAll, respects cancellation)
 Network.setBlockedURLs (urlPatterns: [{urlPattern, block}] only, see Reset)
 Network.emulateNetworkConditions (offline from #5105, 13205, no throttling)
 DOMStorage.getDOMStorageItems / setDOMStorageItem / removeDOMStorageItem / clear
@@ -105,11 +108,11 @@ LP.configureCDP              LP.getContentSignal
 - **Modals:** form method=dialog closes the ancestor dialog without navigation; a closed dialog subtree is invisible, which the Spree/Turbo confirm flow depends on. Use LP.handleJavaScriptDialog before the action. Page.handleJavaScriptDialog deliberately errors. One pre-arm slot is consumed once; do not raise from the event-dispatch thread.
 - **Resources:** CLI resource loading defaults off. Process passes `--load-resources stylesheet` (+ image when requested); create_page sends LP.configureLoading with subFrame/worker true. Keep iframe/worker configuration on the existing per-context CDP path; the frame-loading/build-args tests prevent CLI/CDP drift. `subFrame: false` is not a cheap middle ground: the iframe gets an about:blank window whose HTTP and WebSocket requests are all refused.
 - **External CSS:** loaded synchronously into the cascade; a sheet over 4 MiB is dropped whole. A large development sheet can expose normally hidden menus. Up to 12701 a `<link>`'s `media` attribute is ignored, so a `media="print"` sheet applies on screen; from #4887 (12702) it applies only when its media matches. Up to 12790 only a `rel` of exactly `stylesheet` loads a sheet, so VitePress's `rel="preload stylesheet"` pages get no CSS and show their hidden menus; from #4921 (12791) `rel` is a case-insensitive keyword list.
-- **Viewport:** Emulation changes innerWidth/Height, matchMedia and layout metrics. Rects remain approximate. Resizing fires MediaQueryList changes. Through nightly 13271, revisit to apply stylesheet breakpoints. From #5138 (13283), changing a tracked media query invalidates the cascade. On 13293, resizing from desktop to 375 px and back switched the visible link in place. The same fixture needed a visit on 1.0.4, 1.0.8, 1.0.9 and 13271. Default 1920×1080 mirrors the browser; changing it shifts existing media branches.
+- **Viewport:** Emulation changes innerWidth/Height, matchMedia and layout metrics. From #5138 (13283), changing a tracked media query also invalidates the stylesheet cascade. Older builds need a visit after resizing. Keep the 1920×1080 default to preserve media branches.
 - **Hit testing:** Check the owning frame and descend shadow roots from outside in. Native shadow visibility excludes unslotted light DOM and replaced fallback content. On the floor an empty following block can obscure an absolutely positioned sibling (#4371). CLICK_JS skips hit testing.
-- **Styles/text:** checkVisibility uses active stylesheets and UA rules, including hidden inputs, closed details and popovers. By default getComputedStyle resolves a limited set of cascaded properties (including `display` from 12427, #4762); gem-managed releases from 1.0.8 and nightly builds from 12854 enable broader reads (#393, see below). Keep native visibility checks. Position/offsetParent obey stylesheet position. Screenshots are text-layout PNGs up to 1.0.5; from 12387 (#4734) `Page.captureScreenshot` and `Page.getLayoutMetrics` draw from the layout engine (PDF stays reader-mode). Neither is visual-regression output; printToPDF remains fake. Cascade gaps on 1.0.4 (verified 2026-11-18): rules inside `@supports` are dropped (applied from 12324, #4708), a `var()` value is not resolved (`display: var(--d)` does not hide, `text-transform: var(--tt)` does not apply), and `text-transform: capitalize` and `::first-letter` leave innerText as written (uppercase/lowercase apply), so `text` casing can differ from Chrome. `var()` and `capitalize` apply from nightly 12520/12497 (see below).
+- **Styles/text:** Keep native checkVisibility for UA rules and stylesheets. The floor drops @supports, leaves var() unresolved and ignores capitalize (see version thresholds below). From #5181 (13309), broader computed styles are always on. Keep passing `computedstyle` for builds 12854–13308 and releases 1.0.8–1.0.9. Newer builds accept and ignore it. Screenshots use text layout through 1.0.5 and approximate layout from #4734 (12387).
 - **Emulation stubs:** `Emulation.setTimezoneOverride` needs a dedicated process and `--cdp-allow-timezone-override` because ICU is process-wide. Gate the flag at 12374 / 1.0.6 (#4701). Older binaries reject the flag and silently ignore the command. An empty id or disposal restores the zone. The launch option sets TZ. A refused Mozilla UA also returns success, so retain `network.rb#check_user_agent!` even with Log warnings (#4933, 12819). Accepted overrides change both the request and navigator until disposal. An empty UA sets an empty string before 13068 and clears the override thereafter (#5074).
-- **Scrolling:** positions exist and rects follow window scroll, but element/window scrolling and alignment do not model a real layout. Element-target scroll_to calls native scrollIntoView. Coordinate and named-position scrolling and scroll_by remain no-ops. Keep the general scroll skip. Short pages clamp at zero, so scrolling to the bottom may emit no event.
+- **Scrolling:** Element-target scroll_to uses scrollIntoView. Coordinate and named-position scrolling and scroll_by remain no-ops. From #5196 (13313), non-root scrollers include padding and contained absolute boxes in their extents and clamp offsets. Keep the general scroll skip.
 - **Pointer focus:** untrusted mousedown does not focus; CLICK_JS must focus the enabled target (labels resolve to controls, contenteditable to the editing host), or blur when appropriate. A non-focusable send_keys target must blur the previous field.
 - **Typing:** a US-layout character goes out as keyDown (with `text`) + keyUp so keydown/keypress/keyup fire; Lightpanda inserts the keyDown's text itself. A `"\n"` is the Enter key (text `"\r"`), as chromedriver and Ferrum type it: newline in a textarea, paragraph in an editing host, implicit submission in an input (verified 2026-11-25 on 1.0.5). Other characters stay on Input.insertText (`input` only). Keys follow the chain of focused `<iframe>` elements (`user_input.zig#focusedFrame`): `focus()` on a `<body>` editing host does not focus its iframe, so SEND_KEYS_FOCUS_JS focuses each owning iframe itself (`key_listeners_test.rb`).
 - **Text caret:** Input.insertText inserts at the caret; SEND_KEYS_FOCUS_JS moves it to the end only for a newly focused field. Preserve an already-focused caret. Ctrl/Meta chords omit text to avoid inserting stray characters; use keyDown, not rawKeyDown.
@@ -120,7 +123,7 @@ LP.configureCDP              LP.getContentSignal
 - **Headers/CORS:** fixed Sec-Ch-Ua outranks CLI, then CDP, script and defaults. Mozilla-containing UA overrides are rejected. CORS is on by default; keep it. Blocked requests emit loadingFailed/CorsBlocked without a response; the traffic entry must close. Fetch/XHR hide cross-origin response headers not listed in Access-Control-Expose-Headers. Preflight cache survives context reset.
 - **Cookies:** insecure SameSite=None is refused with success:false; invalid names/values raise -32602. Unspecified SameSite is Lax and omitted from output; legacy stores may need None stripped from insecure cookies. Domain without a leading dot is host-only; HTTPS URL forces Secure. deleteCookies ignores partitionKey. A cross-site subrequest's response can only set SameSite=None cookies; Lax/Strict need a same-site request or a top-level navigation (Chrome parity).
 - **Reset/teardown:** dispose the context before clearing Network enabled state; replies route by command id, not sessionId. Keep quit_all's socket close before SIGTERM and TERM→3s→KILL escalation for crash/GC paths. CDP blocklists and disabled cache can survive context disposal through 1.0.9. From #5143 (13246) disposal restores the configured blocklist and re-enables cache. New contexts start online.
-- **Files/downloads:** DOM.setFileInputFiles reads browser-host paths. Track browser-level events and files on disk. CLICK_JS skips navigation for a `download` link because a second navigation cancels the download. MIME alone does not trigger a download.
+- **Files/downloads:** DOM.setFileInputFiles reads browser-host paths. CLICK_JS avoids a second navigation that would cancel a download. MIME alone does not trigger one. From #5224 (13368), completed disk downloads report `Browser.downloadProgress.filePath`. Keep deriving the path from the start event for older builds, including 1.0.10-rc1.
 - **Drag:** hidden upload input belongs in the dropzone's document; fire dragenter→dragover→drop. HTML5 drag_to ends with drop OR dragleave, never both. A non-HTML5 drag_to drives trusted `Input.dispatchMouseEvent` press/moves/release between the two centers (`node.rb#pointer_drag_to`); `LEGACY_DRAG_CHECK_JS` releases its probe mousedown, or jQuery UI starts dragging from 0,0. `dispatchMouseEvent` ignores `modifiers` up to 1.0.6, so drop modifiers reach a pointer drag only from #4851 (12625, ours; in 1.0.7), which `pointer_drag_to` already sends; `drag_by` remains unsupported. Input.dispatchDragEvent does not yet support files/native dragstart and does not replace this path.
 
 ## Floor behavior that surprises Chrome-trained readers
@@ -194,12 +197,17 @@ Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, s
 - With `--experimental-features computedstyle`, `getComputedStyle` resolves `font-size` and lengths (#5092/#5101, 13130/13144) and `background-image` (#5063, 13048). The cascade honors `@layer` (#5077, 13165) and innerText preserves `white-space: pre-line` newlines (#5096, 13174).
 - Page.getLayoutMetrics includes scroll offsets (#5120, 13169). Popups are separate pages (#5121, 13180) but do not yet announce their targets. The gem leaves experimental privatecache off.
 
-Nightly 13271 (after 1.0.9). Targeted macOS arm64 checks on 2026-12-15.
+Post-1.0.9 builds. The live breakpoint and Solidus color-scheme examples passed on macOS arm64 with 1.0.10-rc1 and nightly 13395. Stable releases take a separate version check.
 
-- From #5128 (13198), media queries match `prefers-color-scheme: light`, with `no-preference` for reduced motion and contrast. A light-only stylesheet hid the test element on 13271. Through 1.0.9 neither light nor dark matches. From 12702 this prevents both Solidus admin links from applying their stylesheet. Emulation.setEmulatedMedia remains a no-op.
-- From #4977 (13240), opening a dialog moves focus inside. A showModal() probe focused the autofocus field on 13271 and left the opener focused on 1.0.9. The original Advent keyboard gallery failed on 1.0.9 and passed on 13271 and 13293.
+- From #5128 (13198), media queries match light and report no preference for reduced motion and contrast. Builds 12702–13197 honor link media but match neither color scheme, so Solidus loses both admin stylesheets. Emulation.setEmulatedMedia remains a no-op.
+- From #4977 (13240), showModal() focuses the dialog’s autofocus field on both tested binaries. The original Advent keyboard gallery failed on 1.0.9 and passed on 13271 and 13293.
+- In contenteditable, Home/End reach hard line boundaries from #4978 (13334). Ctrl+Home/End reach the host boundaries on Linux and Windows only. Both Advent edits [passed on patched Linux arm64](https://github.com/lightpanda-io/browser/pull/4978#issuecomment-7737506006). Recheck on the published Linux binary.
+- Rule subjects can use `:focus-within` from #5184 (13339) and `:focus`/`:target` from #5217 (13372). The parent’s outline longhand after focusing its child worked on both binaries. Only the nightly applied the input’s `:focus` color and replaced the field value via the CDP selectAll command.
+- Pending XHR and FileReader keep their JS properties across GC from #5208 (13363).
 - Network.emulateNetworkConditions switched navigator.onLine to false on 13271 and reset restored it. 1.0.9 rejects offline mode. Download filenames from URLs and Content-Disposition are percent-decoded from #5141 (13211).
 - From #5151 (13263), discovery reports popup targets with openerId and openerFrameId. Auto-attach can attach them. This does not add window switching to Driver.
+- Element geometry can shift with shrink-to-fit wrapping (#5222, 13377), block flow through display:contents (#5226, 13379), loaded image dimensions (#5132, 13391) and clipped aspect-ratio boxes (#5240, 13399).
+- Window methods such as setTimeout use the owning frame’s realm from #5223 (13397). This does not establish a change to CDP object handles or resolve #3833.
 
 ## Upstream open issues that affect this gem
 
@@ -207,8 +215,11 @@ Nightly 13271 (after 1.0.9). Targeted macOS arm64 checks on 2026-12-15.
 |---|---|---|
 | #4371 | Hit testing | An empty block can obscure a positioned sibling on 1.0.4. Layered hit testing clears the symptom from 12260. |
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
-| #5197 | Styles | Even without a pseudo-class, `outline: 3px solid red` gives `outlineStyle === "none"` on 1.0.9, 13271 and 13293. With [#5198](https://github.com/lightpanda-io/browser/pull/5198) and #5184 together on Linux arm64, GoodJob passed the focus checks, then measured a 32px control where it expects at least 38px. |
+| #5197 | Styles | `outline: 3px solid red` still computes to `none` on 1.0.10-rc1 and 13395. With [#5198](https://github.com/lightpanda-io/browser/pull/5198) and #5184 on Linux arm64, GoodJob passed focus but measured 32px against a 38px minimum. |
 | #5171 | Isolation | Same-origin pages in one context share sessionStorage. Check before adding popup support. |
+| #5203 | Popups | Attaching after load can leave a popup without a default context. |
+| #5209 | Interception | The opener’s Fetch session can miss the first popup request on 1.0.9. Check before adding URL filters. |
+| #5253 | Requests | `new Request(url).signal` was null on 1.0.9, 1.0.10-rc1 and 13395. Passing it to AbortSignal.any can fail before fetch. |
 | #5192 | Memory | Long-lived SPAs can retain detached DOM nodes until page teardown. |
 
 ## CLI details that affect the gem

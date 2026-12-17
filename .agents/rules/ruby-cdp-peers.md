@@ -4,7 +4,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-15; release v1.0.0 (2026-12-02, `53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since the release). 1.0 is 0.22 without its deprecated names (#760: `:extensions`/`add_extension`, `network.clear`, `browser.reset`; ours keeps all three for older suites), on Ruby ≥ 3.3 (as ours) and with the dependency floors our gemspec shares (`websocket-driver` ≥ 0.9.1, `concurrent-ruby` ≥ 1.3.7, for advisories published 2026-12-01). Open: #770 (docs wording only).
+https://github.com/rubycdp/ferrum — reviewed 2026-12-17. Release v1.0.0 (`53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since release). We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. Open PRs cover wording (#770) and frame context ordering (#772).
 
 Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings after context reset (#753), `browser.rb#quit` tears down in `ensure` without `Browser.close` (#754), and default-context wait is bounded while frame calls fail immediately when the context is gone (#758). Handle release and stale-node mapping are covered below.
 
@@ -41,6 +41,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ### Transport constraints
 
+- [Ferrum #772](https://github.com/rubycdp/ferrum/pull/772) ↔ `browser.rb#subscribe_to_execution_context`. The newest default id replaces the old one per frame. A late destroy removes only the matching pair. Replaying create 1, create 2, isolated 3, destroy 1 retained 2.
 - `client.rb#next_command_id` locks ids; WebSocket text/close/parse share @driver_mutex. The handshake parse precedes the reader thread. This avoids the two races described by Ferrum #602.
 - JRuby audit (2026-10-26): script/audit_websocket.rb passed an idle reader plus 100 messages from four senders with pings on MRI 4.0.9/JRuby 10.1.2.0 + websocket-driver 0.8.1. Removing the reader-readiness guard hung past 15 s. Ferrum #680's merged writer queue is not a reason to remove that guard; this is a bounded probe, not universal JRuby safety.
 - `client.rb#command`'s `timeout` is one deadline for lock wait, write and response. A frame still queued behind `@driver_mutex` at the deadline raises TimeoutError and keeps the connection; a frame cut off mid-write raises DeadBrowserError and closes it (a partial frame can't be reused); a response that landed during the send is still returned. Close/pong frames keep the no-progress `options.timeout`.
@@ -65,7 +66,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ## Cuprite
 
-https://github.com/rubycdp/cuprite — reviewed 2026-12-15; release v1.0 (2026-12-02, `492f9864fe`), main `9e422a5ece` (documentation and docs CI only). Requires Ferrum ~> 1.0 and Ruby ≥ 3.3. Since 0.22: plain Ferrum `driver.browser`, `driver.current_page` (ours has none), restart of a dead browser in `reset!`; 1.0 only removes `url_blocklist=`/`url_allowlist=`/`raise_on_unhandled_modal=` from `driver.browser` (#406, driver-only now; ours has only the `raise_on_unhandled_modal:` option). The `Gemfile` pins the contract to Cuprite 1.0 / Ferrum 1.0.0 (38 runs green on Chrome and Lightpanda, 2026-12-03). No open PRs.
+https://github.com/rubycdp/cuprite — reviewed 2026-12-17. Release v1.0 (`492f9864fe`), main `9e422a5ece` (documentation and docs CI only). No open PRs. The Gemfile pins Cuprite 1.0 and the lockfile resolves Ferrum 1.0.0. Cuprite exposes a plain Ferrum browser and `driver.current_page`. URL lists and the unhandled-modal setter live on the driver (#406). Our driver accepts `raise_on_unhandled_modal:` at launch and lacks the URL lists and `current_page`.
 
 Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit testing (#360), `node.rb#fill_text_input` avoids refocusing after Enter submits (#382), and select values read `selectedOptions` across optgroups (#387).
 
