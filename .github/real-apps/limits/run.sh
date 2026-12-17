@@ -15,7 +15,7 @@ trap 'cp "$RUNNER_TEMP/Lightpanda" "$init"' EXIT
 google-chrome --version > "$out/versions"
 bundle list | grep -E ' (cuprite|ferrum|rails|capybara-lightpanda) ' >> "$out/versions"
 echo "Lightpanda $LIGHTPANDA_VERSION" >> "$out/versions"
-pg_dump -Fc "$DATABASE_NAME_TEST" > "$RUNNER_TEMP/template.dump"
+docker exec "$SOURCE_PG" pg_dump -U postgres -Fc "$DATABASE_NAME_TEST" > "$RUNNER_TEMP/template.dump"
 export PGPORT=55432
 export DB_PORT=$PGPORT
 export PGHOST=127.0.0.1
@@ -30,7 +30,7 @@ for trial in 1 2 3; do
     slice="$unit.slice"
     export GROUP="/sys/fs/cgroup/$slice"
     sudo systemd-run --quiet --unit="$unit" --slice="$slice" sleep 1200
-    sudo systemctl set-property --runtime "$slice" AllowedCPUs=0,1 CPUAccounting=yes \
+    sudo systemctl set-property --runtime "$slice" AllowedCPUs=0,1 \
       MemoryAccounting=yes MemoryMax="${RAM_GIB}G" MemorySwapMax=0
     sudo mkdir "$GROUP/workers"
     [[ $(cat "$GROUP/cpuset.cpus.effective") == 0-1 ]]
@@ -47,7 +47,7 @@ for trial in 1 2 3; do
     done
     for _ in {1..60}; do pg_isready -q -d postgres && break; sleep 1; done
     createdb bench
-    pg_restore -e -d bench "$RUNNER_TEMP/template.dump"
+    docker exec -i "$pg" pg_restore -U postgres -e -d bench < "$RUNNER_TEMP/template.dump"
     for ((i=0; i<WORKERS; i++)); do createdb -T bench "bench$i"; done
 
     bundle exec ruby "$scripts/measure.rb" "$driver" "$trial"

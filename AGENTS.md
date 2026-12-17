@@ -90,6 +90,11 @@ For Advent, keep spec paths first in the local RSpec command. The app scans
 `ARGV.join` for a word boundary before `spec/system`. After `--out report.json`
 it sees `report.jsonspec/system` and selects zero examples (verified 2026-12).
 
+For the constrained Forem benchmark, run both pg_dump and pg_restore
+inside the pg16 containers. The ubuntu-26.04 host tools emit
+`SET transaction_timeout = 0`, which PostgreSQL 16 rejects before the
+first trial (verified 2026-12, Actions run 50181321786).
+
 For the Advent target, load the SQLite test schema directly. On a fresh database
 `db:prepare` also seeds demo users and questions, which collide with the specs'
 usernames and publication dates. If running checkouts side by side, give each

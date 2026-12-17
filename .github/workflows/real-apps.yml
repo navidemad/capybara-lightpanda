@@ -625,6 +625,7 @@ jobs:
         working-directory: target
         env:
           LIGHTPANDA_CACHE_TIME: "0"
+          SOURCE_PG: ${{ job.services.postgres.id }}
           RAM_GIB: ${{ fromJSON(toJSON(matrix)).ram }}
           WORKERS: ${{ fromJSON(toJSON(matrix)).workers }}
         run: bash ../capybara-lightpanda/.github/real-apps/limits/run.sh
