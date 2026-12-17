@@ -4,7 +4,7 @@ require "spec_helper"
 
 # Runs Capybara's cross-driver shared spec suite against Lightpanda.
 #
-# This exercises ~200 shared examples from Capybara itself — the same
+# This exercises the shared examples from Capybara itself — the same
 # tests every Capybara driver (Selenium, Rack::Test, …) must pass.
 # We skip categories the driver cannot support (no rendering engine, a
 # single window, etc.) via capybara_skip.
@@ -32,14 +32,9 @@ Capybara::SpecHelper.run_specs(
   #                        pass on nightly ≥8609 (audited 2026-08-18) once
   #                        Node#path returns Selenium's shadow-DOM sentinel.
   #   :scroll            — element targets can scroll, but coordinate/offset scrolling is unsupported.
-  #   :hover             — no real layout for hover positioning.
   #   :spatial           — `find(above:|below:|near:)` needs real geometry.
-  #   :download          — downloads ARE supported (Browser.setDownloadBehavior,
-  #                        PR #2722), but only for `Content-Disposition: attachment`
-  #                        responses. Capybara's fixture serves text/csv with no
-  #                        such header (MIME-triggered), which Lightpanda renders
-  #                        rather than downloads — so this spec can't pass. The
-  #                        real path is covered by test/features/download_test.rb.
+  #   Capybara's CSV link has a download attribute, supported on the floor.
+  #   The hover examples need CSS :hover matching, gated in spec_helper.rb.
   #   NOTE :active_element is deliberately NOT listed: Tab moves focus since
   #                        upstream #2699, and CLICK_JS focuses its target
   #                        itself (upstream #3702 stopped doing it), so all 3
@@ -48,8 +43,6 @@ Capybara::SpecHelper.run_specs(
   capybara_skip: %i[
     windows
     scroll
-    hover
     spatial
-    download
   ]
 )

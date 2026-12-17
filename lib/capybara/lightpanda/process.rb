@@ -105,10 +105,7 @@ module Capybara
       # the Downloads tracker (downloads.rb) wired in Browser#create_page. On
       # builds < 7545 setDownloadBehavior is a bare success no-op — every
       # download would silently never be written to disk — so the floor MUST
-      # include it. Note Lightpanda triggers downloads on Content-Disposition:
-      # attachment, NOT by MIME type (a text/csv response without that header
-      # is rendered as a normal navigation), which is why Capybara's
-      # MIME-triggered :download shared spec stays in capybara_skip.
+      # include it.
       # Build 7545 = the #2722 merge (a808386c).
       # PR #2785 (build 7550, improve innerText + outerText) AND PR #2795
       # (build 7571, innerText uses StyleManager visibility) make native
