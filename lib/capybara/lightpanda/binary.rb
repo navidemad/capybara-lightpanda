@@ -56,8 +56,8 @@ module Capybara
       PROVISION_HINT = "bundle exec capybara-lightpanda install --force"
 
       class << self
-        # The Lightpanda version to download: a release tag ("1.0.4",
-        # "1.0.5-rc1") or "nightly" for the rolling tag. Unset (nil), it falls
+        # The Lightpanda version to download: a release tag ("1.0.9",
+        # "1.0.10-rc1") or "nightly" for the rolling tag. Unset (nil), it falls
         # back to LIGHTPANDA_VERSION, then to DEFAULT_VERSION. The version only
         # picks the download — the gem's floor is still enforced at process
         # start.

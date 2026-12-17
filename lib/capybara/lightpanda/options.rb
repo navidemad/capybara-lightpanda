@@ -56,11 +56,9 @@ module Capybara
       # Network domain like any other — they show in `network.traffic` and
       # count toward `wait_for_network_idle`.
       # timezone: IANA zone ("America/New_York") the browser reports through
-      # Date and Intl. Releases accept Emulation.setTimezoneOverride but ignore
-      # it (runtime zones need build 12374, see Process#build_args), so the
-      # zone is set through the TZ variable of the browser process alone: the
-      # test process and the app it boots keep their own. It is per process,
-      # not per test, and has no effect with ws_url (the gem spawns nothing).
+      # Date and Intl. This sets TZ on the spawned browser process only.
+      # The test process and the app it boots keep their own zones. With
+      # ws_url the gem spawns nothing, so this option has no effect.
       # init_scripts: JavaScript run in every document, iframes included,
       # before the page's own scripts (Ferrum/Cuprite 0.22's option, the
       # former `extensions:`, still accepted and run first). Each entry is a

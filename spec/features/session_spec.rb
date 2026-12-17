@@ -34,11 +34,11 @@ Capybara::SpecHelper.run_specs(
   #   :scroll            — element targets can scroll, but coordinate/offset scrolling is unsupported.
   #   :spatial           — `find(above:|below:|near:)` needs real geometry.
   #   Capybara's CSV link has a download attribute, supported on the floor.
-  #   The hover examples need CSS :hover matching, gated in spec_helper.rb.
+  #   Native pointer moves match CSS :hover on every supported browser (#4984).
   #   NOTE :active_element is deliberately NOT listed: Tab moves focus since
   #                        upstream #2699, and CLICK_JS focuses its target
   #                        itself (upstream #3702 stopped doing it), so all 3
-  #                        examples pass on the 12015 floor (first audited
+  #                        examples pass on the floor (first audited
   #                        2026-10-03 on 9994).
   capybara_skip: %i[
     windows

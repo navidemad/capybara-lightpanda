@@ -22,13 +22,10 @@ worker_suffix = WORKER_COUNT > 1 ? "_#{WORKER_INDEX}" : ""
 Capybara.save_path = File.join(PROJECT_ROOT, "spec", "tmp#{worker_suffix}")
 Capybara.server = :puma, { Silent: true }
 
-browser_path = ENV.fetch("LIGHTPANDA_BIN", nil)
-resolve_browser_path = -> { browser_path ||= Capybara::Lightpanda::Binary.update }
-
 Capybara.register_driver(:lightpanda) do |app|
   options = {
     timeout: 10,
-    browser_path: resolve_browser_path.call,
+    browser_path: ENV["LIGHTPANDA_BIN"] || Capybara::Lightpanda::Binary.update,
   }
   Capybara::Lightpanda::Driver.new(app, options)
 end
@@ -60,24 +57,6 @@ RSpec.configure do |config|
   audit_skips = ENV["AUDIT_SKIPS"] == "1"
   config.filter_run_when_matching(:skip_audit) if audit_skips
 
-  # Examples that pass from a given release, keyed by the release and the
-  # minimum verified build for nightlies and release candidates.
-  # 1.0.7 (12734): HTMLDataListElement.options (#4850) and legacy pointer drag
-  # modifiers (#4851).
-  # 1.0.8 (12925): CSS :hover follows the native pointer (#4984).
-  # 1.0.8 (13033): `obscured:` for nodes outside the viewport, found by
-  # AUDIT_SKIPS on 2026-12-11. 13033 is the lowest build verified, not the
-  # build that fixed it.
-  version_gated_examples = {
-    /#select input with datalist should select an option/ => %w[1.0.7 12734],
-    /node #drag_to should simulate (a single|multiple) held down modifier keys?/ => %w[1.0.7 12734],
-    /node #drag_to should support key aliases/ => %w[1.0.7 12734],
-    /node #hover / => %w[1.0.8 12925],
-    /#all with obscured filter should not find nodes on top outside the viewport when false/ => %w[1.0.8 13033],
-    /#all with obscured filter should find top nodes outside the viewport when true/ => %w[1.0.8 13033],
-  }.freeze
-  browser_version = nil
-
   # Skip Capybara shared specs that depend on browser features Lightpanda doesn't
   # implement. See `.claude/rules/lightpanda-io.md` for the per-feature rationale.
   # Keep this list narrow — every entry is a known browser-side gap, not a gem bug.
@@ -105,7 +84,7 @@ RSpec.configure do |config|
       /#has_css\? :style option should support Hash/,
       # Node #obscured? sub-tests requiring viewport / frame-offset detection.
       # "should see overlapped elements as obscured" was dropped 2026-11-18:
-      # AUDIT_SKIPS found it passing on 1.0.4 (the floor) and nightly 12226.
+      # AUDIT_SKIPS found it passing on 1.0.4 and nightly 12226.
       /node #obscured\? should see elements outside the viewport as obscured/,
       /node #obscured\? should work in frames/,
       /node #obscured\? should work in nested iframes/,
@@ -134,19 +113,6 @@ RSpec.configure do |config|
       browser_limitation_patterns => "Lightpanda browser limitation",
       non_browser_behavior_patterns => "Expects behavior browsers don't have (dragleave together with drop)",
     }.find { |patterns, _| patterns.any? { |re| description =~ re } }&.last
-
-    gate = version_gated_examples.find { |pattern, _| description.match?(pattern) }&.last
-    if gate
-      browser_version ||= begin
-        path = resolve_browser_path.call
-        version = Capybara::Lightpanda::Binary.executable_version!(path)
-        Capybara::Lightpanda::Process.check_version!(version) { Capybara::Lightpanda::Binary.update_hint(path) }
-      end
-      _, build, release = browser_version
-      required_release, required_build = gate.map { |version| Gem::Version.new(version) }
-      supported = build ? build >= required_build : release >= required_release
-      skip_reason = "Requires Lightpanda #{gate[0]} (build #{gate[1]})" unless supported
-    end
 
     if skip_reason
       if audit_skips
