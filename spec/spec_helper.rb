@@ -61,9 +61,10 @@ RSpec.configure do |config|
   config.filter_run_when_matching(:skip_audit) if audit_skips
 
   # Examples that pass from a given release, keyed by the release and the
-  # build it was cut from (a nightly or RC prints only the build).
+  # minimum verified build for nightlies and release candidates.
   # 1.0.7 (12734): HTMLDataListElement.options (#4850) and legacy pointer drag
   # modifiers (#4851).
+  # 1.0.8 (12925): CSS :hover follows the native pointer (#4984).
   # 1.0.8 (13033): `obscured:` for nodes outside the viewport, found by
   # AUDIT_SKIPS on 2026-12-11. 13033 is the lowest build verified, not the
   # build that fixed it.
@@ -71,6 +72,7 @@ RSpec.configure do |config|
     /#select input with datalist should select an option/ => %w[1.0.7 12734],
     /node #drag_to should simulate (a single|multiple) held down modifier keys?/ => %w[1.0.7 12734],
     /node #drag_to should support key aliases/ => %w[1.0.7 12734],
+    /node #hover / => %w[1.0.8 12925],
     /#all with obscured filter should not find nodes on top outside the viewport when false/ => %w[1.0.8 13033],
     /#all with obscured filter should find top nodes outside the viewport when true/ => %w[1.0.8 13033],
   }.freeze
