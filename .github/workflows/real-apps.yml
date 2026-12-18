@@ -8,7 +8,8 @@ name: Real-apps smoke test
 #      __CAPYBARA_LIGHTPANDA_PATH__ with the runner-side checkout path)
 #   4. Installs the project's deps and runs the same spec subset as the local run
 #   5. Checks failures and pending examples against separate per-target lists.
-#      New failures, new skips and unexplained failures on strict targets fail the job.
+#      New failures, new skips and stale pending entries fail the job.
+#      Strict targets also reject unexplained failures.
 #
 # Trigger with `workflow_dispatch` to run a subset, or wait for the weekly cron.
 
