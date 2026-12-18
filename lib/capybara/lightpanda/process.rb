@@ -105,10 +105,7 @@ module Capybara
       # the Downloads tracker (downloads.rb) wired in Browser#create_page. On
       # builds < 7545 setDownloadBehavior is a bare success no-op — every
       # download would silently never be written to disk — so the floor MUST
-      # include it. Note Lightpanda triggers downloads on Content-Disposition:
-      # attachment, NOT by MIME type (a text/csv response without that header
-      # is rendered as a normal navigation), which is why Capybara's
-      # MIME-triggered :download shared spec stays in capybara_skip.
+      # include it.
       # Build 7545 = the #2722 merge (a808386c).
       # PR #2785 (build 7550, improve innerText + outerText) AND PR #2795
       # (build 7571, innerText uses StyleManager visibility) make native
@@ -328,7 +325,12 @@ module Capybara
       # (11988), CSS animation events opt-in #4559 (11991). No version gate
       # sat between the two floors, so nothing is retired. Validated on the
       # 1.0.4 aarch64-macos binary: test:all and spec:shared:parallel green.
-      MINIMUM_NIGHTLY_BUILD = Gem::Version.new("12015")
+      #
+      # 2026-12-18 bump 12015 -> 13033 (= release 1.0.8). Relative positioning
+      # (#4650) gives click offsets the right origin, and native pointer moves
+      # now match CSS :hover (#4984). Every supported browser accepts the
+      # timezone override, WebGL and computed style flags.
+      MINIMUM_NIGHTLY_BUILD = Gem::Version.new("13033")
 
       # Lines of browser output #output keeps (ferrum keeps the same 100).
       OUTPUT_LINES = 100
@@ -340,18 +342,11 @@ module Capybara
       # bare "0.3.6" carrying no commit counter at all, and MINIMUM_NIGHTLY_BUILD
       # has nothing to compare against. Releases are cut from the same trunk, so
       # a release is acceptable exactly when its own commit count clears the
-      # nightly floor. 1.0.4 (2026-11-13) is build 12015 — exactly the nightly
-      # floor, which is no accident: the floor was raised *to* the release so
-      # both channels gate the same commit. (1.0.3 = 11647 predates the
-      # x86_64-macos CPU baseline the floor exists for.)
+      # nightly floor. Lightpanda 1.0.8 is build 13033 on both channels.
       #
-      # INVARIANT: every MINIMUM_NIGHTLY_BUILD bump must also move this to the
-      # first release containing that build (`git rev-list --count <tag>` in the
-      # browser repo tells you). Leaving it behind would let the release channel
-      # silently accept a binary the nightly channel rejects. Move
-      # Binary::DEFAULT_VERSION with it: that is the release a fresh install
-      # downloads, and it must clear this floor.
-      MINIMUM_RELEASE = Gem::Version.new("1.0.4")
+      # Keep the floors on the same commit (git rev-list --count <tag>).
+      # Binary::DEFAULT_VERSION may be newer but must clear the floor.
+      MINIMUM_RELEASE = Gem::Version.new("1.0.8")
 
       # A release-candidate binary: "<x.y.z>-rc<N>.<git rev-list --count>+<hash>".
       # Captures the commit counter.
@@ -615,52 +610,17 @@ module Capybara
         resources = ["stylesheet"]
         resources << "image" if @options.load_images
         base.push("--load-resources", resources.join(","))
-        base.push("--cdp-allow-timezone-override") if runtime_timezone_override?
+        # Emulation.setTimezoneOverride needs this opt-in because ICU's zone
+        # is process-wide. Disposing the context on reset restores it (#4701).
+        base.push("--cdp-allow-timezone-override")
         base.concat(experimental_feature_args)
         extra = ENV.fetch("LIGHTPANDA_EXTRA_ARGS", "").split
         base + extra
       end
 
-      # Upstream #4701 (build 12374) makes Emulation.setTimezoneOverride move
-      # the target's Date and Intl zone (the opt-in Cuprite page sends it), but
-      # only under this flag, because ICU's zone is process-wide. One process
-      # serves one driver here, and disposing the context on reset restores the
-      # process zone, so the override stays per test. A binary below 12374
-      # exits on the flag ("unknown argument"), so it is gated on the build
-      # counter. A release prints no counter, so it is gated on its semver:
-      # 1.0.6 (12447) is the first release to carry #4701, 1.0.5 (12297) exits
-      # on the flag. Drop both gates once the floor covers them.
-      TIMEZONE_OVERRIDE_BUILD = Gem::Version.new("12374")
-      TIMEZONE_OVERRIDE_RELEASE = Gem::Version.new("1.0.6")
-      private_constant :TIMEZONE_OVERRIDE_BUILD, :TIMEZONE_OVERRIDE_RELEASE
-
-      def runtime_timezone_override?
-        return @nightly_build >= TIMEZONE_OVERRIDE_BUILD if @nightly_build
-        return @release >= TIMEZONE_OVERRIDE_RELEASE if @release
-
-        false
-      end
-
-      WEBGL_BUILD = Gem::Version.new("12541")
-      WEBGL_RELEASE = Gem::Version.new("1.0.7")
-      COMPUTED_STYLE_BUILD = Gem::Version.new("12854")
-      COMPUTED_STYLE_RELEASE = Gem::Version.new("1.0.8")
-      private_constant :WEBGL_BUILD, :WEBGL_RELEASE, :COMPUTED_STYLE_BUILD, :COMPUTED_STYLE_RELEASE
-
-      def supports?(build, release)
-        return @nightly_build >= build if @nightly_build
-
-        !@release.nil? && @release >= release
-      end
-
       def experimental_feature_args
-        # The floor supports service workers and animation events. New flags
-        # need a version gate because an unknown feature aborts startup.
-        features = %w[animation serviceworker]
-        features << "webgl" if supports?(WEBGL_BUILD, WEBGL_RELEASE)
-        # #4935 (12854); 1.0.8 is the first release to carry it.
-        features << "computedstyle" if supports?(COMPUTED_STYLE_BUILD, COMPUTED_STYLE_RELEASE)
-        features.flat_map { |feature| ["--experimental-features", feature] }
+        # Unknown features abort startup. Only include flags supported at the floor.
+        %w[animation serviceworker webgl computedstyle].flat_map { |feature| ["--experimental-features", feature] }
       end
 
       def wait_for_ready

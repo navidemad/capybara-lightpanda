@@ -15,7 +15,7 @@ namespace :lightpanda do
       end
     end
 
-    desc "Download the Lightpanda binary (a release tag or nightly: rake lightpanda:binary:update[1.0.4])"
+    desc "Download the Lightpanda binary (a release tag or nightly: rake lightpanda:binary:update[1.0.9])"
     task :update, [:version] do |_, args|
       Capybara::Lightpanda::Binary.required_version = args[:version] if args[:version]
       path = Capybara::Lightpanda::Binary.update
