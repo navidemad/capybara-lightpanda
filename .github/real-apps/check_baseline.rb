@@ -63,14 +63,20 @@ if summary["errors_outside_of_examples_count"].to_i.positive?
 end
 abort "rspec ran 0 examples — suite did not start" if summary["example_count"].to_i.zero?
 
-failed = report.fetch("examples")
-               .select { |e| e["status"] == "failed" }
-               .map { |e| "#{normalize.call(e['file_path'])} # #{e['full_description']}" }
-               .sort.uniq
+examples = report.fetch("examples")
+counts = examples.map { |e| e.fetch("status") }.tally
+passed_count = counts.fetch("passed", 0)
+pending_count = counts.fetch("pending", 0)
+failed_count = counts.fetch("failed", 0)
+
+# Several examples can share a description. Count each outcome, but compare
+# distinct keys with the baseline, and only call an observed pass a fix.
+keys = examples.group_by { |e| "#{normalize.call(e['file_path'])} # #{e['full_description']}" }
+failed = keys.select { |_, rows| rows.any? { |e| e["status"] == "failed" } }.keys.sort
 baseline = File.readlines(baseline_path, chomp: true).reject(&:empty?).sort.uniq
 
 new_failures = failed - baseline
-fixed = baseline - failed
+fixed = baseline.select { |key| keys[key]&.all? { |e| e["status"] == "passed" } }
 
 # Why each baseline entry fails. Kept out of the baseline files themselves
 # because REFRESH=1 rewrites those wholesale; see causes.yml for the format.
@@ -123,7 +129,9 @@ if ENV["CHECK_FORMAT"] == "json"
   puts JSON.generate(
     "target" => target,
     "examples" => summary["example_count"].to_i,
-    "failed" => failed.size,
+    "passed" => passed_count,
+    "pending" => pending_count,
+    "failed" => failed_count,
     "baseline" => baseline.size,
     "new" => new_failures,
     "fixed" => fixed,
@@ -144,11 +152,12 @@ if ENV["REFRESH"] == "1"
   exit 0
 end
 
-puts "#{target}: #{summary['example_count']} examples, #{failed.size} failed " \
+outcomes = "#{passed_count} passed, #{pending_count} pending, #{failed_count} failed"
+puts "#{target}: #{summary['example_count']} examples, #{outcomes} " \
      "(baseline #{baseline.size}) — #{new_failures.size} new, #{fixed.size} fixed"
 
 step_summary = []
-step_summary << "## #{target}: #{failed.size} failed / baseline #{baseline.size}"
+step_summary << "## #{target} — #{outcomes} (baseline #{baseline.size})"
 
 unless attributed.empty? && unattributed.empty?
   puts "\nKnown failures by cause:"

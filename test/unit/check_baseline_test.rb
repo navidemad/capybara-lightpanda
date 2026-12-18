@@ -84,6 +84,34 @@ describe "real-apps check_baseline.rb" do
     assert_equal [controls], JSON.parse(out).fetch("unexplained")
   end
 
+  it "requires a recorded pass before calling a baseline failure fixed" do
+    payload = report.call([[controls, ""]])
+    example = payload.fetch("examples").first
+    %w[pending passed].each do |status|
+      example["status"] = status
+      out, code = run.call(payload, "CHECK_FORMAT" => "json")
+      assert_equal 0, code, out
+      assert_equal(status == "passed" ? [controls] : [], JSON.parse(out).fetch("fixed"))
+    end
+    out, = run.call(report.call([]), "CHECK_FORMAT" => "json")
+    assert_empty JSON.parse(out).fetch("fixed")
+  end
+
+  it "counts pending separately and counts examples even when their baseline keys collide" do
+    Dir.mktmpdir do |dir|
+      payload = report.call([[controls, "a"], [controls, "b"]])
+      payload["examples"] << { "status" => "pending", "file_path" => "a", "full_description" => "skipped" }
+      payload["examples"] << { "status" => "passed", "file_path" => "b", "full_description" => "ran" }
+      payload["summary"]["example_count"] = 4
+      FileUtils.mkdir_p(File.join(dir, "rspec-report-goodjob"))
+      File.write(File.join(dir, "rspec-report-goodjob", "rspec-report.json"), JSON.generate(payload))
+      out, status = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil }, RbConfig.ruby, aggregate, dir)
+      assert_predicate status, :success?, out
+      assert_includes out, "**1 passed**, **1 pending**, **2 failed**"
+      assert_includes out, "| goodjob | 4 | 1 | 1 | 2 | 1 | 0 | 0 |"
+    end
+  end
+
   it "names the targets that produced no report in the roll-up" do
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "rspec-report-goodjob"))

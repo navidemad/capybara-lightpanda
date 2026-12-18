@@ -62,13 +62,17 @@ the run's failure message. `check_baseline.rb` prints the per-cause tally and
 lists anything matching no cause. The shape of its output (illustrative):
 
 ```
-solidus: 338 examples, 3 failed (baseline 3) — 0 new, 0 fixed
+solidus: 338 examples, 334 passed, 1 pending, 3 failed (baseline 3) — 0 new, 0 fixed
 
 Known failures by cause:
   selenium-only-api              1  (confirmed)
   select2-v3-flow                1  (confirmed)
   selenium-textarea-text         1  (confirmed)
 ```
+
+The totals count individual examples. Pending examples include Minitest
+skips. A baseline key counts as fixed only if it appears in the report and
+every example with that key passed. A filtered run can omit a key entirely.
 
 The number to drive down is the unattributed count, then the `unknown` and
 `likely` confidences. Causes live here rather than in the baselines because
@@ -79,8 +83,8 @@ A baseline names examples, not failures, so an example in it that starts
 failing for another reason still passes the gate. Once every entry of a
 target's baseline has a cause, set `strict_causes: true` on its matrix entry:
 `check_baseline.rb` then runs with `STRICT_CAUSES=1` and fails the job when a
-known example's message matches no cause. GoodJob, TryRuby and AlchemyCMS run
-strict. The roll-up job also lists the targets that produced no report, since
+known example's message matches no cause. Advent, GoodJob, TryRuby and
+AlchemyCMS run strict. The roll-up job also lists the targets that produced no report, since
 a target left out of a `targets` subset still shows a green job.
 
 ## Running locally
