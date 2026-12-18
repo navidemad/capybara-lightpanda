@@ -459,6 +459,14 @@ Three independent issues:
 - **Affected versions** From #4887 (12702) through 13197, including releases 1.0.7–1.0.9, Lightpanda honors link media queries but matches neither light nor dark. Solidus links its admin CSS under both conditions. Losing both sheets exposes hidden fields and makes the Name locator ambiguous.
 - **Verification** A light-only stylesheet failed on 1.0.9 and applied on nightly 13271 (2026-12-15). The [nightly Solidus run](https://github.com/navidemad/capybara-lightpanda/actions/runs/49427485302) reported 338 examples with zero failures and one pending. Keep the nightly baseline empty. The driver has no workaround to remove.
 
+### A71. Computed styles ignore the outline shorthand
+
+- **Today (verified 2026-12-15)** On nightly 13271 and main 13293, `outline: 5px solid red` computes to `3px none rgb(0, 0, 0)`. The equivalent longhands work.
+- **Expected behavior** Chrome 159 and the patched browser report `5px solid rgb(255, 0, 0)` for both forms. The [outline shorthand](https://www.w3.org/TR/css-ui-4/#outline) leaves the offset alone.
+- **Gem workaround** None. GoodJob checks the outline on the label around the focused date input. It also needs the [focus-within fix](https://github.com/lightpanda-io/browser/pull/5184).
+- **After both fixes ship** Rerun the original GoodJob range controls example. With both patches on 13293 it passed the outline and tab order checks, then failed on height (32px, minimum 38px). Check the new failure before replacing the baseline or retiring `goodjob-focus-outline`.
+- **Upstream issue** [#5197](https://github.com/lightpanda-io/browser/issues/5197). **Upstream PR** [#5198](https://github.com/lightpanda-io/browser/pull/5198) (open as of 2026-12-15).
+
 ## C. Inherent limitations (out of scope — no rendering engine)
 
 These exist because Lightpanda has no rendering engine, no compositor, no real layout. They are by design: specs that depend on them need a real browser, not this gem.
