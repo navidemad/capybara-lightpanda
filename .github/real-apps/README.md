@@ -64,9 +64,11 @@ examples with identical descriptions. Minitest uses the file and
 
 Review changes when bumping a target, since a new test can shift RSpec IDs.
 Copy an entry from the job summary only after checking why it was skipped.
-Remove entries that now pass so a later skip fails again. The job reports
-these as `resumed` only after observing a pass, so a filtered run is safe.
-`REFRESH=1` updates only failures and stops if any new skips need review.
+When a listed example passes, the job fails and lists it in `resumed`.
+Remove its line from `pending/<target>.txt` and rerun. The example still
+counts as passed. A filtered run that omits it leaves its entry alone.
+`REFRESH=1` leaves the failure baseline untouched until you resolve both
+new skips and stale pending entries.
 
 ## Why the failures fail
 
