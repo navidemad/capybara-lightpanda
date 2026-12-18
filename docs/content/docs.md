@@ -467,7 +467,24 @@ errors through its own `handleError`) or a page `error` listener cancels with
 Selenium-shaped helpers that
 shared Rails suites copy around work too: `browser.logs.get(:browser)` returns
 `LogEntry` structs with Selenium severity strings, and
-`browser.execute_async_script` is accepted (the axe-core matchers call it).
+`browser.execute_async_script` is accepted.
+
+### Accessibility checks with axe-core-capybara
+
+Add `axe-core-capybara` to your test bundle. In the test setup for Lightpanda,
+load the integration before running your usual axe matchers:
+
+```ruby
+require "capybara/lightpanda/axe"
+require "axe/dsl"
+```
+
+By default, axe-core-capybara 4.14 uses WebDriver timeouts and a second
+window to combine frame results. Lightpanda supports one window. The
+integration sets `Axe::Configuration.instance.legacy_mode = true` so axe
+runs in the current document instead. This setting applies to the whole
+Ruby process. Run other drivers in a separate process if they need the
+default behavior, particularly for cross-origin frames.
 
 ### Raw CDP escape hatch
 
