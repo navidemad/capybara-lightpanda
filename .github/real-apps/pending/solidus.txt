@@ -1,0 +1,1 @@
+./spec/features/admin/products/edit/taxons_spec.rb[1:1:2:1] # Product Display Order managing display order with an XSS attempt displays the escaped HTML without executing it

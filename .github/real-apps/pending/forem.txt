@@ -1,0 +1,18 @@
+./spec/system/articles/user_creates_an_article_spec.rb[1:3:1] # Creating an article with the editor with Runkit tag creates a new article with a Runkit tag
+./spec/system/articles/user_creates_an_article_spec.rb[1:3:2] # Creating an article with the editor with Runkit tag creates a new article with a Runkit tag with complex preamble
+./spec/system/articles/user_creates_an_article_spec.rb[1:3:3] # Creating an article with the editor with Runkit tag previews article with a Runkit tag and creates it
+./spec/system/comments/user_fills_out_comment_spec.rb[1:10] # Creating Comment User attaches an invalid file type
+./spec/system/comments/user_fills_out_comment_spec.rb[1:11] # Creating Comment User attaches a file with too long of a name
+./spec/system/comments/user_fills_out_comment_spec.rb[1:1] # Creating Comment User fills out comment box normally
+./spec/system/comments/user_fills_out_comment_spec.rb[1:2:1] # Creating Comment when user makes too many comments displays a rate limit modal
+./spec/system/comments/user_fills_out_comment_spec.rb[1:2:2] # Creating Comment when user makes too many comments closes modal with close button
+./spec/system/comments/user_fills_out_comment_spec.rb[1:2:3] # Creating Comment when user makes too many comments closes model with 'x' image button
+./spec/system/comments/user_fills_out_comment_spec.rb[1:3:1] # Creating Comment when there is an error posting a comment displays a error modal
+./spec/system/comments/user_fills_out_comment_spec.rb[1:4:1] # Creating Comment with Runkit tags Users fills out comment box with a Runkit tag
+./spec/system/comments/user_fills_out_comment_spec.rb[1:4:2] # Creating Comment with Runkit tags Users fills out comment box 2 Runkit tags
+./spec/system/comments/user_fills_out_comment_spec.rb[1:4:3] # Creating Comment with Runkit tags User fill out comment box with a Runkit tag, then clicks preview
+./spec/system/comments/user_fills_out_comment_spec.rb[1:5:1] # Creating Comment with TwitterTimeline tag User fill out comment box with a TwitterTimeline tag, then clicks preview
+./spec/system/comments/user_fills_out_comment_spec.rb[1:6] # Creating Comment User fill out comment box then click previews and submit
+./spec/system/comments/user_fills_out_comment_spec.rb[1:7] # Creating Comment User replies to a comment
+./spec/system/comments/user_fills_out_comment_spec.rb[1:8] # Creating Comment User attaches a valid image
+./spec/system/comments/user_fills_out_comment_spec.rb[1:9] # Creating Comment User attaches a large image
