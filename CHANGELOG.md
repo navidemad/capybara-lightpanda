@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1] - 2026-12-18
+
+### Added
+
+- **Accessibility checks with axe-core-capybara.** Add `axe-core-capybara` to your test bundle, then `require "capybara/lightpanda/axe"` before `require "axe/dsl"` in your Lightpanda test setup. The `be_axe_clean` matchers then scan the page in the current window. Same-origin iframes are checked; cross-origin iframes are skipped. Your bundle doesn't need `selenium-webdriver`.
+- **Selenium cookie helpers keep working.** `page.driver.browser.manage.add_cookie` and `delete_cookie` behave as in Selenium, so a sign-in helper written for Selenium runs unchanged. Without `domain:`, the cookie is set for the host of the page you are on, so visit a page of your app first.
+
 ## [0.24.0] - 2026-12-18
 
 ### Changed
