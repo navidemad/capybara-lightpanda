@@ -11,6 +11,7 @@ group :development do
 end
 
 group :test do
+  gem "axe-core-capybara", "~> 4.14", require: false
   gem "cuprite", "= 1.0", require: false
   gem "launchy", "~> 3.1"
   gem "logger"
