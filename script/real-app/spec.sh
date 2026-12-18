@@ -79,11 +79,12 @@ set +e
   else
     # `-r probe.rb` is the whole instrumentation: no Gemfile entry, no
     # spec_helper edit, nothing left behind in the app checkout.
-    tool_exec bundle exec rspec \
+    # Keep paths first as in CI. Advent tests ARGV.join for a word boundary
+    # before spec/system. After --out it sees report.jsonspec/system and skips all specs.
+    tool_exec bundle exec rspec "${SPECS[@]}" \
       --require "$SCRIPT_DIR/probe.rb" \
       --format progress \
-      --format json --out "$RUN/report.json" \
-      "${SPECS[@]}"
+      --format json --out "$RUN/report.json"
   fi
 ) 2>&1 | tee "$RUN/rspec.log"
 RSPEC_EXIT="${PIPESTATUS[0]}"

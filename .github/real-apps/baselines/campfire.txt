@@ -1,1 +1,0 @@
-./test/system/composer_test.rb # ComposerTest#test_an_unsent_message_is_kept_as_a_draft_while_hopping_between_rooms

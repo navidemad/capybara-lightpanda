@@ -70,7 +70,7 @@ Here is how browser provisioning works:
 
 ### Linux browser requirements { #linux-runtime }
 
-The official Lightpanda 1.0.8 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
+The official Lightpanda 1.0.9 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
 Debian 12 (Bookworm) ships 2.36, so its x86_64 image meets the requirement.
 For arm64, run the browser on Debian 13 (Trixie) or Ubuntu 24.04.
 Check the browser host with `uname -m` and `getconf GNU_LIBC_VERSION`.
@@ -113,8 +113,8 @@ end
 ### Choosing the browser version { #pinning }
 
 Each version of the gem downloads one Lightpanda release: the one it was
-validated against (1.0.8 for this version). It lands in its own
-version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.8`) and is never
+validated against (1.0.9 for this version). It lands in its own
+version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.9`) and is never
 refreshed on age, so the browser changes only when you upgrade the gem. Cache
 that directory in CI and the browser is as reproducible as your `Gemfile.lock`.
 
@@ -160,7 +160,7 @@ at it. The gem never downloads when that is set, so the
 browser changes only when you replace the artifact.
 
 The driver enforces the floor on both channels and refuses to start below it —
-nightly build ≥ 12015, or release ≥ 1.0.4. The error names the version it found
+nightly build ≥ 13033, or release ≥ 1.0.8. The error names the version it found
 and how to move off it. The check runs on every path into the driver, including
 a browser you started yourself ([external browser](#external-browser)).
 
@@ -243,10 +243,8 @@ end
 
 ### Experimental browser features
 
-Gem-managed browsers enable CSS animation events and the Service Worker API.
-Releases from Lightpanda 1.0.7 and nightly builds from 12541 also get the WebGL
-stub. Releases from 1.0.8 and nightly builds from 12854 get expanded
-stylesheet reads through `getComputedStyle`.
+Gem-managed browsers enable CSS animation events, the Service Worker API,
+the WebGL stub and expanded stylesheet reads through `getComputedStyle`.
 The WebGL stub exposes a context for apps that require one and draws nothing.
 You can pass additional flags through `LIGHTPANDA_EXTRA_ARGS`.
 
@@ -282,11 +280,8 @@ Three things change once the browser is yours:
   protocol error to read. Keep it at 100 MiB: the driver accepts results up to
   the same size, and a message over either limit raises `DeadBrowserError`
   naming that limit. For image fetches, use one flag, `--load-resources stylesheet,image`.
-  The example enables runtime time zone changes on the default release.
-  Use a dedicated process for tests that change the zone, since the setting
-  affects the whole browser. Omit the time zone flag on releases before 1.0.6.
-  The example includes the experimental features supported by 1.0.8. Omit
-  `computedstyle` before 1.0.8 (nightly 12854) and `webgl` before 1.0.7.
+  The example enables runtime time zone changes. Use a dedicated process for
+  tests that change the zone, since the setting affects the whole browser.
 - **So is shutdown.** The driver closes its CDP connection at exit but never
   signals a process it did not start.
 - **The version floor still applies.** The driver asks the endpoint for its
@@ -344,7 +339,7 @@ jobs:
 | Keyboard — `send_keys` with modifiers | ✓ |
 | Downloads — `Content-Disposition: attachment` responses | ✓ — streamed to `save_path` (build ≥7545) |
 | Drag-and-drop — `Element#drop` (files or typed data onto a dropzone) | ✓ — geometry-free `DataTransfer` + `DragEvent` (build ≥6699). Files are handed to the browser through `DOM.setFileInputFiles` (read off disk on the Lightpanda host, like `attach_file`), so there is no payload-size ceiling in the driver |
-| Drag-and-drop — `Element#drag_to` (HTML5) | ✓ — the same DragEvent simulation Capybara's Selenium driver uses (`dragstart` → `dragenter` → `dragover` → `drop`/`dragend`, one shared `DataTransfer`, `drop_modifiers` supported). A source that isn't HTML5-draggable (Dragula, jQuery UI, jsTree) is dragged with trusted mouse input from its center to the target's; Lightpanda 1.0.7 also honors `drop_modifiers` on this path (pass `html5: true` to force the simulation). Coordinate `drag_by` is not supported |
+| Drag-and-drop — `Element#drag_to` (HTML5) | ✓ — the same DragEvent simulation Capybara's Selenium driver uses (`dragstart` → `dragenter` → `dragover` → `drop`/`dragend`, one shared `DataTransfer`, `drop_modifiers` supported). A source that isn't HTML5-draggable (Dragula, jQuery UI, jsTree) is dragged with trusted mouse input from its center to the target's; Lightpanda honors `drop_modifiers` on this path (pass `html5: true` to force the simulation). Coordinate `drag_by` is not supported |
 | Hover — `hover` | ~ — fires `mouseover` + `mouseenter`, so JS-driven menus open. CSS `:hover` reveals depend on browser support (see [limitations](#limits)) |
 | Windows — `current_window`, `resize_to`, `maximize` | ✓ **one window only.** `open_new_window` / `close_window` / a second tab raise `NotSupportedByDriverError` (see [limitations](#limits)) |
 
@@ -506,8 +501,8 @@ Use this table to choose which tests to run in Lightpanda and which need Chromiu
 |---|---|
 | Screenshots | `save_screenshot` (also `render`) can capture a PNG with approximate layout for failure diagnostics. Use Chromium for pixel comparisons |
 | `scroll_to` | Passing an element calls its native `scrollIntoView`. Alignment depends on the browser version and its approximate layout. Coordinate and named-position scrolling and offsets are unsupported |
-| `resize` | Wired — `page.current_window.resize_to(w, h)` drives the same viewport `window_size` does. **Resize, then visit**: the cascade is fixed at parse time, so `@media` rules don't re-resolve for a document already on screen |
-| CSS `:hover` | `hover` moves the native CDP mouse. JavaScript listeners receive trusted hover events. From browser 1.0.8 (nightly 12925), CSS `:hover` matches the hovered element and its ancestors, so stylesheet-only hover menus open. Browser 1.0.7 does not match the pseudo-class |
+| `resize` | `page.current_window.resize_to(w, h)` updates `matchMedia` immediately. **Resize before visiting** for consistent CSS across versions. Lightpanda builds from 13283 also apply changed `@media` rules to the current page. |
+| CSS `:hover` | `hover` moves the native CDP mouse. JavaScript listeners receive trusted hover events. CSS `:hover` matches the hovered element and its ancestors, so stylesheet-only hover menus open. |
 | Tabs and windows | One window per session. `open_new_window` / `close_window` raise `NotSupportedByDriverError` and `switch_to_window` raises `NoSuchPageError` — upstream serves a single target per CDP connection ([browser#1962](https://github.com/lightpanda-io/browser/issues/1962)). Drive a second page in its own Capybara session |
 | Shadow DOM | `shadow_root` and `tag_name` on a root work, and finding inside an open shadow root works. `Node#path` doesn't cross shadow boundaries, so Capybara's `:shadow_dom` shared specs stay opted out — treat shadow DOM as usable but not certified |
 | Element geometry | `getBoundingClientRect` is synthesized, not measured — zero for non-rendered elements. So `obscured?` outside the viewport, spatial finders (`near:`, `above:`) and pixel assertions can't work |
@@ -515,7 +510,7 @@ Use this table to choose which tests to run in Lightpanda and which need Chromiu
 | Text casing and whitespace | `text` applies `text-transform: uppercase` / `lowercase`, as Chrome does. Lightpanda 1.0.7 also applies `capitalize` and resolves custom properties for supported CSS properties. Rules inside `@supports` apply from 1.0.6. For `::first-letter`, match the underlying text with a case-insensitive regexp (`text: /total due/i`). Table cells are joined by a space, as on Selenium; Cuprite returns a tab there, so compare with `normalize_ws: true` when a suite must pass on both |
 | CSS: external `<link>`, `@media`, `matchMedia` | Fetched, parsed, and evaluated against the configured `window_size` — responsive variants resolve at the width you set. Use Chromium for pixel-accurate layout |
 | User agent | `Lightpanda/1.0` by default. `page.driver.user_agent=` overrides it until `reset!`, but a value containing `Mozilla` is refused by design — keep the device tokens, drop the prefix (see [driver API](#driver-api)). App-side bot detection that wants a `Mozilla` prefix still flags the driver; allowlist `Lightpanda` in your test environment |
-| Time zone | Per test from release 1.0.6 and nightly 12374: the Cuprite-compatible `page.command("Emulation.setTimezoneOverride", timezoneId: zone)` switches it, and `reset!` restores the process zone. Releases up to 1.0.5 ignore the command, so it raises `NotSupportedByDriverError` there; use the `timezone` driver option instead, one zone per browser process |
+| Time zone | With `--cdp-allow-timezone-override` (enabled on gem-managed browsers), the Cuprite-compatible `page.command("Emulation.setTimezoneOverride", timezoneId: zone)` switches it, and `reset!` restores the process zone. Use the `timezone` driver option to set one zone per browser process. |
 | `document.execCommand` | Text commands work (`insertText`, `delete`, `forwardDelete`, `selectAll`, `insertLineBreak`, `insertParagraph`). On 1.0.7, `bold`, `italic`, `underline` and `strikeThrough` format an editable selection. Commands such as `formatBlock` and `insertHTML` still return `false` |
 | `<audio>` / `<video>` playback | No audio or video is decoded or played. From Lightpanda 1.0.6, a media element whose source is a **WAV in a `data:` URL** gets a media clock: `loadedmetadata` with its real `duration`, then, once playing, `currentTime` advancing with `timeupdate` every 250 ms, seeking through `currentTime`, and `ended` (or a wrap with `loop`), enough to test a custom player's progress bar, seek and pause. Any other source, including a file served over HTTP (mp3, mp4, a WAV asset) or a WAV with no samples, has no metadata: `play()` resolves and fires `play`/`playing`, but `duration` stays `NaN`, `currentTime` stays `0`, and `loadedmetadata`/`timeupdate`/`ended` never fire. In a test, point the player at a short silent WAV as a `data:` URL |
 | Complex Stimulus controllers | Some may not execute fully |

@@ -41,7 +41,7 @@ module Capybara
       #
       # INVARIANT: never below Process::MINIMUM_RELEASE (binary_test pins it),
       # or a fresh install would download a binary the driver then refuses.
-      DEFAULT_VERSION = "1.0.8"
+      DEFAULT_VERSION = "1.0.9"
 
       # required_version value (or LIGHTPANDA_VERSION) that opts back into the
       # rolling `nightly` tag.
@@ -56,8 +56,8 @@ module Capybara
       PROVISION_HINT = "bundle exec capybara-lightpanda install --force"
 
       class << self
-        # The Lightpanda version to download: a release tag ("1.0.4",
-        # "1.0.5-rc1") or "nightly" for the rolling tag. Unset (nil), it falls
+        # The Lightpanda version to download: a release tag ("1.0.9",
+        # "1.0.10-rc1") or "nightly" for the rolling tag. Unset (nil), it falls
         # back to LIGHTPANDA_VERSION, then to DEFAULT_VERSION. The version only
         # picks the download — the gem's floor is still enforced at process
         # start.

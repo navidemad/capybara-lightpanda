@@ -37,84 +37,36 @@
 # entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
 # goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
-campfire-lexxy-composer-state:
+goodjob-focus-outline:
   confidence: confirmed
   summary: >-
-    While a static module dependency is still loading, Lightpanda blocks a due
-    timer that registers the Lexxy custom element. Stimulus restores the saved
-    HTML before the element upgrades. The write creates an own value property
-    that shadows the editor setter. Replaying the write through the setter
-    passes all 11 assertions in Campfire's draft test. A standalone reproduction
-    lost the draft in 10/10 runs on nightly 12616 and restored it in 6/6 on Chrome.
-    The earlier import ordering fix (#4531) covers already-fetched modules.
-  reference: "lightpanda-io/browser#4856"
+    The range input gets focus and its parent matches :focus-within.
+    Two gaps affect the outline on 1.0.9, nightly 13271 and build 13293.
+    A focused parent ignores outline-style: solid (#5162), and even an
+    unconditional outline: 3px solid red leaves outlineStyle at "none".
+    Only the unconditional longhand reports "solid".
+  reference: "lightpanda-io/browser#5162"
+  driver_hint: Run focus outline assertions with Cuprite (Chrome).
   patterns:
-    - 'test_an_unsent_message_is_kept_as_a_draft'
-
-goodjob-chart-drag:
-  confidence: confirmed
-  summary: >-
-    The coordinate mouse delivers trusted pointer events to the chart canvas.
-    On a browser without setPointerCapture, the chart's pointerdown handler
-    throws before it installs the move and release listeners. The URL retains
-    the original preset or the upper-edge navigation marker.
-  reference: "lightpanda-io/browser#4568"
-  driver_hint: Run chart drags requiring pointer capture with Cuprite (Chrome).
-  patterns:
-    - 'dragging the index chart\nexpected "/good_job/performance\?chart_range=1h" to match /chart_start=/'
-    - 'upper-edge drag without crossing the four-digit canonical boundary\nexpected "/good_job/performance\?[^"]*after_at=drag-navigation-marker[^"]*" not to match /after_at=/'
-
-goodjob-chart-rendering:
-  confidence: confirmed
-  summary: >-
-    The responsive table assertion compares rendered column offsets. The range controls
-    assertion computes text contrast from resolved styles. Both require a rendering browser.
-    On nightly 12616 (verified 2026-11-29), getComputedStyle returned default
-    foreground and background colors for a stylesheet rule with either literal
-    colors or custom properties. Inline literal colors returned the declared colors.
-    Upstream #2836 addressed the inline part of #2733. Stylesheet colors
-    are tracked in lightpanda-io/browser#4852. The column offsets also expose
-    Lightpanda ignoring a zero flex basis for items with an explicit width
-    (lightpanda-io/browser#4853).
-  driver_hint: Run rendered alignment and contrast assertions with Cuprite (Chrome).
-  patterns:
-    - 'Performance Page keeps every performance column aligned[^\n]*\n.*header [\d,]+ vs body [\d,]+'
-    - 'Performance Page presents standard-size range controls[^\n]*\nexpected: >= 4\.5 got: [\d.]+'
-
-advent-popover-invoker:
-  confidence: confirmed
-  summary: >-
-    Clicking the notification bell or Add reaction leaves its popovertarget
-    closed on 1.0.7. The notification and live-bell examples stop before
-    they can read the panel. The reaction and comment examples stop at the picker.
-  reference: "lightpanda-io/browser#4974"
-  patterns:
-    - '^\./spec/system/(?:notifications|live_bell)_spec\.rb # .*\nUnable to find visible css "#notifications"$'
-    - '^\./spec/system/(?:reactions|comments)_spec\.rb # .*\nUnable to find visible css "#reaction_picker_reply_\d+" within '
-
-advent-hover-tooltip:
-  confidence: likely
-  summary: >-
-    Hovering the reaction chip leaves Bob's tooltip hidden. Advent reveals it
-    with a stylesheet selector on :hover or :focus-visible.
-  patterns:
-    - '^\./spec/system/reactions_spec\.rb # .*\nexpected to find visible css "\[role=tooltip\]" with text "Bob"'
+    - '^\./spec/system/performance_spec\.rb # Performance Page presents standard-size range controls[^\n]*\n ?expected: "solid" got: "none" \(compared using ==\) ?$'
 
 advent-editor-caret:
   confidence: confirmed
   summary: >-
-    Ctrl+End in the reply editor leaves the caret at the start. Saving the
-    reply prepends the new text to the original answer.
+    Ctrl+End leaves the caret at the start of the comment and reply editors.
+    Both saves succeed with the new text prepended to the existing text.
   reference: "lightpanda-io/browser#4972"
   patterns:
+    - '^\./spec/system/comments_spec\.rb # [^\n]*edits and deletes a comment\nexpected to find visible css "\.content" with text "Read it twice \(and loved it\)".*Also found " \(and loved it\)Read it twice"'
     - '^\./spec/system/replies_spec\.rb # .*\nexpected to find text "Inertia Rails \(just released!\)" in .*\(just released!\)Inertia Rails'
 
 advent-dialog-focus:
-  confidence: likely
+  confidence: confirmed
   summary: >-
     The keyboard gallery opens on the second image, but ArrowRight does not
     advance it. The handler listens on the dialog and showModal() leaves
-    keyboard focus on the opener.
+    keyboard focus on the opener. The original example fails on 1.0.9 and
+    passes on nightly 13271 with the dialog focusing fix (#4977, 13240).
   reference: "lightpanda-io/browser#4970"
   patterns:
     - '^\./spec/system/lightbox_spec\.rb # Lightbox user goes through the gallery with the keyboard\nexpected to find css "img\[src\*=\x27cat\.jpeg\x27\]" within .*tag="dialog"'

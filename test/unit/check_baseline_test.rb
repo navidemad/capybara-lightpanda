@@ -16,8 +16,7 @@ describe "real-apps check_baseline.rb" do
   script = File.join(root, ".github/real-apps/check_baseline.rb")
   aggregate = File.join(root, ".github/real-apps/aggregate_baseline.rb")
   baseline = File.readlines(File.join(root, ".github/real-apps/baselines/goodjob.txt"), chomp: true)
-  drag = baseline.find { |key| key.include?("dragging the index chart") }
-  columns = baseline.find { |key| key.include?("column aligned") }
+  controls = baseline.find { |key| key.include?("standard-size range controls") }
 
   report = lambda do |failures|
     examples = failures.map do |key, message|
@@ -28,29 +27,43 @@ describe "real-apps check_baseline.rb" do
     { "summary" => { "example_count" => 25, "errors_outside_of_examples_count" => 0 }, "examples" => examples }
   end
 
-  diagnosed = report.call(
-    [[drag, 'expected "/good_job/performance?chart_range=1h" to match /chart_start=/'],
-     [columns, "expected: [] got: [\"header 0,480,2400 vs body 0,480,1440\"]"],]
-  )
-  unrelated = report.call([[drag, "Capybara::ElementNotFound: Unable to find css \".chart\""]])
+  diagnosed = report.call([[controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"]])
+  unrelated = report.call([[controls, "Capybara::ElementNotFound: Unable to find the range input"]])
 
-  run = lambda do |payload, env = {}|
+  run = lambda do |payload, env = {}, target = "goodjob"|
     Dir.mktmpdir do |dir|
       path = File.join(dir, "report.json")
       File.write(path, JSON.generate(payload))
       out, status = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil, "GITHUB_WORKSPACE" => nil }.merge(env),
-                                    RbConfig.ruby, script, "goodjob", path)
+                                    RbConfig.ruby, script, target, path)
       [out, status.exitstatus]
     end
   end
 
-  it "keeps the diagnosed failures green in strict mode, with the Cuprite hints" do
+  it "accepts the known outline failure in strict mode and suggests Cuprite" do
     out, code = run.call(diagnosed, "STRICT_CAUSES" => "1")
 
     assert_equal 0, code, out
-    assert_match(/goodjob-chart-drag .* — Run chart drags .* with Cuprite/, out)
-    assert_match(/goodjob-chart-rendering .* — Run rendered alignment/, out)
+    assert_match(/goodjob-focus-outline .* — Run focus outline/, out)
     refute_match(/undiagnosed/, out)
+  end
+
+  it "accepts the reversed comment edit but flags a missing or unsaved comment" do
+    key = File.readlines(File.join(root, ".github/real-apps/baselines/advent.txt"), chomp: true)
+              .find { |entry| entry.include?("edits and deletes a comment") }
+    expected = 'expected to find visible css ".content" with text "Read it twice (and loved it)"'
+    env = { "STRICT_CAUSES" => "1", "CHECK_FORMAT" => "json" }
+
+    reversed = report.call([[key, %(#{expected} but there were no matches. Also found " (and loved it)Read it twice")]])
+    out, code = run.call(reversed, env, "advent")
+    assert_equal 0, code, out
+    assert_equal "advent-editor-caret", JSON.parse(out).fetch("attributions").fetch(key)
+
+    ["", ' Also found "Read it twice"'].each do |actual|
+      out, code = run.call(report.call([[key, expected + actual]]), env, "advent")
+      assert_equal 1, code, out
+      assert_equal [key], JSON.parse(out).fetch("unexplained")
+    end
   end
 
   it "lets an unrelated failure of a known example pass only outside strict mode" do
@@ -60,7 +73,7 @@ describe "real-apps check_baseline.rb" do
     assert_equal 0, lenient
     assert_equal 1, strict
     assert_includes out, "undiagnosed reason"
-    assert_includes out, drag
+    assert_includes out, controls
     refute_match(/Cuprite/, out)
   end
 
@@ -68,7 +81,98 @@ describe "real-apps check_baseline.rb" do
     out, code = run.call(unrelated, "STRICT_CAUSES" => "1", "CHECK_FORMAT" => "json")
 
     assert_equal 1, code
-    assert_equal [drag], JSON.parse(out).fetch("unexplained")
+    assert_equal [controls], JSON.parse(out).fetch("unexplained")
+  end
+
+  it "requires a recorded pass before calling a baseline failure fixed" do
+    payload = report.call([[controls, ""]])
+    example = payload.fetch("examples").first
+    %w[pending passed].each do |status|
+      example["status"] = status
+      out, code = run.call(payload, "CHECK_FORMAT" => "json")
+      assert_equal(status == "passed" ? 0 : 1, code, out)
+      assert_equal(status == "passed" ? [controls] : [], JSON.parse(out).fetch("fixed"))
+    end
+    out, = run.call(report.call([]), "CHECK_FORMAT" => "json")
+    assert_empty JSON.parse(out).fetch("fixed")
+  end
+
+  it "catches a pending swap even when both RSpec examples have the same description and the totals match" do
+    known = File.readlines(File.join(root, ".github/real-apps/pending/forem.txt"), chomp: true).first
+    id, description = known.split(" # ", 2)
+    file = id.split("[").first
+    other_id = "#{file}[99:1]"
+    original = { "id" => id, "file_path" => file, "full_description" => description, "status" => "pending" }
+    other = original.merge("id" => other_id, "status" => "passed")
+    payload = { "examples" => [original, other], "summary" => { "example_count" => 2 } }
+    env = { "CHECK_FORMAT" => "json" }
+
+    out, code = run.call(payload, env, "forem")
+    assert_equal 0, code, out
+    assert_equal 1, JSON.parse(out).fetch("pending")
+    assert_empty JSON.parse(out).fetch("resumed")
+
+    original["status"] = "passed"
+    out, code = run.call(payload, env, "forem")
+    assert_equal 0, code, out
+    assert_equal [known], JSON.parse(out).fetch("resumed")
+
+    other["status"] = "pending"
+    out, code = run.call(payload, env, "forem")
+    assert_equal 1, code, out
+    result = JSON.parse(out)
+    assert_equal 1, result.fetch("pending")
+    assert_equal ["#{other_id} # #{description}"], result.fetch("new_pending")
+    assert_empty result.fetch("new")
+  end
+
+  it "refuses to erase a known failure on refresh when that example was skipped" do
+    Dir.mktmpdir do |dir|
+      FileUtils.cp(script, dir)
+      FileUtils.mkdir_p(File.join(dir, "baselines"))
+      path = File.join(dir, "baselines/goodjob.txt")
+      File.write(path, "#{controls}\n")
+      payload = report.call([[controls, ""]])
+      payload["examples"].first["status"] = "pending"
+      File.write(File.join(dir, "report.json"), JSON.generate(payload))
+
+      out, status = Open3.capture2e({ "REFRESH" => "1" }, RbConfig.ruby, "check_baseline.rb", "goodjob",
+                                    "report.json", chdir: dir)
+      assert_equal 1, status.exitstatus, out
+      assert_includes out, controls
+      assert_equal "#{controls}\n", File.read(path)
+    end
+  end
+
+  it "names a new Minitest skip in the log and job summary even without a pending file" do
+    payload = report.call([["/runner/test/chat_test.rb # ChatTest#test_send", ""]])
+    payload["examples"].first["status"] = "pending"
+    payload["summary"]["example_count"] = 1
+    Dir.mktmpdir do |dir|
+      summary = File.join(dir, "summary.md")
+      env = { "GITHUB_WORKSPACE" => "/runner", "GITHUB_STEP_SUMMARY" => summary }
+      out, code = run.call(payload, env, "campfire")
+      assert_equal 1, code, out
+      assert_includes out, "PENDING test/chat_test.rb # ChatTest#test_send"
+      assert_includes File.read(summary), "test/chat_test.rb # ChatTest#test_send"
+    end
+  end
+
+  it "fails the roll-up on a new skip while counting failures with colliding baseline keys separately" do
+    Dir.mktmpdir do |dir|
+      payload = report.call([[controls, "a"], [controls, "b"]])
+      payload["examples"] << { "status" => "pending", "file_path" => "a", "full_description" => "skipped" }
+      payload["examples"] << { "status" => "passed", "file_path" => "b", "full_description" => "ran" }
+      payload["summary"]["example_count"] = 4
+      FileUtils.mkdir_p(File.join(dir, "rspec-report-goodjob"))
+      File.write(File.join(dir, "rspec-report-goodjob", "rspec-report.json"), JSON.generate(payload))
+      out, status = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil }, RbConfig.ruby, aggregate, dir)
+      assert_equal 1, status.exitstatus, out
+      assert_includes out, "1 newly pending"
+      assert_includes out, "a # skipped"
+      assert_includes out, "**1 passed**, **1 pending**, **2 failed**"
+      assert_includes out, "| goodjob | 4 | 1 | 1 | 2 | 1 | 0 | 0 |"
+    end
   end
 
   it "names the targets that produced no report in the roll-up" do

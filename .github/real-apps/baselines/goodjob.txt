@@ -1,4 +1,1 @@
-./spec/system/performance_spec.rb # Performance Page can select a custom page range by dragging the index chart
-./spec/system/performance_spec.rb # Performance Page keeps every performance column aligned with its header and labels cells on narrow viewports
 ./spec/system/performance_spec.rb # Performance Page presents standard-size range controls with accessible, start-aligned narrow wrapping
-./spec/system/performance_spec.rb # Performance Page serializes an upper-edge drag without crossing the four-digit canonical boundary
