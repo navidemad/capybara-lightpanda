@@ -1,11 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.24.0] - 2026-12-18
 
 ### Changed
 
-- The driver now requires Lightpanda 1.0.8 or nightly build 13033 and later. This brings CSS hover menus and correctly positioned click offsets to every supported version.
-- The default download is now Lightpanda 1.0.10. Light color-scheme stylesheets apply, resizing updates media queries in place, and opening a dialog moves focus inside it.
+- If you manage Lightpanda yourself, upgrade to 1.0.8 or nightly build 13033 or later. All supported versions now open CSS hover menus and respect click offsets.
+- The default download is Lightpanda 1.0.10. Light-mode stylesheets apply, resizing updates media queries without a reload, and opening a dialog moves focus inside it.
 
 ## [0.23.2] - 2026-12-15
 
