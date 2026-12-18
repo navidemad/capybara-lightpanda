@@ -419,6 +419,23 @@ module Capybara
         nil
       end
 
+      def move_pointer_by_offset(right, down)
+        browser = driver.browser
+        browser.prepare_user_input
+        call("function() { this.scrollIntoViewIfNeeded(); }")
+        quad = hover_quad(browser)
+        raise MouseEventFailed.new(self, "Cannot find coordinates for pointer move") unless quad
+
+        width, height = browser.viewport_size
+        x = visible_center(quad[0], quad[4], width) + right
+        y = visible_center(quad[1], quad[5], height) + down
+        unless x.between?(0, width) && y.between?(0, height)
+          raise MouseEventFailed.new(self, "Pointer target outside viewport")
+        end
+
+        browser.mouse.move(x: x, y: y)
+      end
+
       protected
 
       def scroll_into_view(alignment)
@@ -433,6 +450,10 @@ module Capybara
       end
 
       private
+
+      def visible_center(start, finish, limit)
+        ([start, 0].max + [finish, limit].min).fdiv(2).floor
+      end
 
       # CDP quads include iframe offsets. The floor can return a zero-size
       # quad when the element lost its box between the visibility check and CDP.
