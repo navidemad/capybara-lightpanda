@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The driver now requires Lightpanda 1.0.8 or nightly build 13033 and later. This brings CSS hover menus and correctly positioned click offsets to every supported version. The default download remains 1.0.9.
+
 ## [0.23.2] - 2026-12-15
 
 ### Changed

@@ -16,7 +16,6 @@ module Capybara
     # Navigation downloads require Content-Disposition: attachment, not just a
     # MIME type. The floor also honors an anchor's download attribute (upstream
     # #4124, 11097); Node#click lets that native activation finish.
-    # Capybara's MIME-only :download shared spec still stays in capybara_skip.
     #
     # Structure deliberately mirrors Network (same browser ref, same mutex +
     # subscribe/unsubscribe lifecycle, same reset-after-disposeBrowserContext
