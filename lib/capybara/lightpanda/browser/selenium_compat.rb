@@ -28,7 +28,8 @@ module Capybara
         # element has focus when the caller performs the actions.
         class KeyboardActions
           NAVIGATION_KEYS = { arrow_left: :left, arrow_right: :right, arrow_up: :up, arrow_down: :down,
-                              left: :left, right: :right, up: :up, down: :down, enter: :numpad_enter, }.freeze
+                              left: :left, right: :right, up: :up, down: :down, enter: :numpad_enter,
+                              tab: :tab, }.freeze
 
           def initialize(browser)
             @browser = browser
@@ -38,7 +39,7 @@ module Capybara
           def send_keys(*keys)
             @keys.concat(keys.flatten.map do |key|
               NAVIGATION_KEYS.fetch(key) do
-                raise ::Capybara::NotSupportedByDriverError, "Keyboard actions support the arrow keys and Enter"
+                raise ::Capybara::NotSupportedByDriverError, "Keyboard actions support Tab, the arrow keys and Enter"
               end
             end)
             self
@@ -269,8 +270,15 @@ module Capybara
         end
 
         class TargetLocator
-          def initialize(browser)
+          def initialize(browser, driver)
             @browser = browser
+            @driver = driver
+          end
+
+          def active_element
+            raise ::Capybara::NotSupportedByDriverError, "Active element requires a driver" unless @driver
+
+            @driver.evaluate_script("document.activeElement")
           end
 
           def alert
@@ -279,7 +287,7 @@ module Capybara
         end
 
         def switch_to
-          TargetLocator.new(self)
+          TargetLocator.new(self, @driver)
         end
       end
     end
