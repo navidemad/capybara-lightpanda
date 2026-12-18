@@ -24,6 +24,15 @@ on:
         description: "After the Forem smoke test, compare Chrome and Lightpanda with 1, 2, 4 and 8 workers"
         type: boolean
         default: false
+      forem_limits:
+        description: "Run the Forem benchmark with two CPUs and hard memory limits. Three trials per browser."
+        type: boolean
+        default: false
+      forem_limits_scope:
+        description: "When forem_limits is enabled, run the full 12-job matrix or only three workers at 2 GiB"
+        type: choice
+        options: [matrix, 2g-3w]
+        default: matrix
       lightpanda_version:
         description: "Lightpanda to run: 'nightly' or a release tag such as 1.0.8"
         default: "nightly"
@@ -73,7 +82,11 @@ jobs:
             pre_spec: "bundle exec rails assets:precompile"
             spec: "spec/system"
             strict_causes: true
-          - name: forem
+          - &forem
+            name: forem
+            extra_apt: ""
+            runner: rspec
+            strict_causes: false
             repo: forem/forem
             sha: 3a22391a6d83ee1fda6a185799c86dcb76800318
             # Forem's Gemfile reads .ruby-version (patched to 3.3.12) and
@@ -262,7 +275,7 @@ jobs:
     # Postgres and Redis services start for every matrix entry — the targets
     # that don't need them just ignore them. GitHub Actions can't gate services
     # on a per-matrix-entry condition.
-    services:
+    services: &services
       postgres:
         # pgvector/pgvector:pg16 is postgres:16 with the pgvector extension
         # pre-installed. Forem's schema.rb does `CREATE EXTENSION "vector"` at
@@ -291,7 +304,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-    env:
+    env: &app_env
       RAILS_ENV: test
       DISABLE_SPRING: "1"
       # libpq defaults: any Postgres client connection picks these up when the
@@ -315,11 +328,11 @@ jobs:
       # don't speak Redis just ignore the var.
       REDIS_URL: "redis://localhost:6379"
 
-    steps:
+    steps: &app_steps
       - name: Should this matrix entry run?
         id: guard
         env:
-          TARGETS: ${{ github.event.inputs.targets }}
+          TARGETS: ${{ inputs.forem_limits && 'forem' || github.event.inputs.targets }}
           EVENT_NAME: ${{ github.event_name }}
           ENTRY_NAME: ${{ matrix.name }}
         run: |
@@ -433,7 +446,7 @@ jobs:
         run: bundle config set build.idn-ruby --with-idn-dir=/usr
 
       - name: Include Forem's original Cuprite dependency for the benchmark
-        if: steps.guard.outputs.skip != 'true' && matrix.name == 'forem' && inputs.forem_benchmark
+        if: steps.guard.outputs.skip != 'true' && matrix.name == 'forem' && (inputs.forem_benchmark || inputs.forem_limits)
         working-directory: target
         run: |
           git show HEAD:Gemfile | grep -E '^  gem "cuprite",' >> Gemfile
@@ -547,7 +560,7 @@ jobs:
           [ -n "$ok" ] || { echo "Could not provision Lightpanda binary after 3 attempts" >&2; exit 1; }
 
       - name: Run spec
-        if: steps.guard.outputs.skip != 'true'
+        if: steps.guard.outputs.skip != 'true' && github.job != 'limits'
         working-directory: target/${{ matrix.spec_dir }}
         # LIGHTPANDA_CACHE_TIME=0 makes the gem treat the pre-provisioned binary
         # as always fresh, so it never re-downloads mid-spec — even for examples
@@ -577,13 +590,13 @@ jobs:
           fi
 
       - name: Compare failures against baseline
-        if: steps.guard.outputs.skip != 'true'
+        if: steps.guard.outputs.skip != 'true' && github.job != 'limits'
         env:
           STRICT_CAUSES: ${{ matrix.strict_causes && '1' || '' }}
         run: ruby capybara-lightpanda/.github/real-apps/check_baseline.rb ${{ matrix.name }} "$GITHUB_WORKSPACE/rspec-report.json"
 
       - name: Upload rspec report
-        if: always() && steps.guard.outputs.skip != 'true'
+        if: always() && steps.guard.outputs.skip != 'true' && github.job != 'limits'
         uses: actions/upload-artifact@v7
         with:
           name: rspec-report-${{ matrix.name }}
@@ -591,7 +604,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Compare Forem workers on this runner
-        if: steps.guard.outputs.skip != 'true' && matrix.name == 'forem' && inputs.forem_benchmark
+        if: steps.guard.outputs.skip != 'true' && matrix.name == 'forem' && inputs.forem_benchmark && !inputs.forem_limits
         working-directory: target
         timeout-minutes: 45
         env:
@@ -599,14 +612,39 @@ jobs:
         run: ruby ../capybara-lightpanda/.github/real-apps/forem_benchmark.rb
 
       - name: Upload Forem benchmark reports
-        if: always() && matrix.name == 'forem' && inputs.forem_benchmark
+        if: always() && matrix.name == 'forem' && inputs.forem_benchmark && !inputs.forem_limits
         uses: actions/upload-artifact@v7
         with:
           name: forem-benchmark
           path: forem-benchmark/
 
+      - name: Download shared Forem reference outcomes and timing profile
+        if: github.job == 'limits'
+        uses: actions/download-artifact@v8
+        with:
+          name: rspec-report-forem
+
+      - name: Measure both browsers in a shared two-CPU budget
+        if: github.job == 'limits'
+        timeout-minutes: 75
+        working-directory: target
+        env:
+          LIGHTPANDA_CACHE_TIME: "0"
+          SOURCE_PG: ${{ job.services.postgres.id }}
+          RAM_GIB: ${{ fromJSON(toJSON(matrix)).ram }}
+          WORKERS: ${{ fromJSON(toJSON(matrix)).workers }}
+        run: bash ../capybara-lightpanda/.github/real-apps/limits/run.sh
+
+      - name: Upload measurements including failed attempts
+        if: always() && github.job == 'limits'
+        uses: actions/upload-artifact@v7
+        with:
+          name: limits-${{ fromJSON(toJSON(matrix)).ram }}g-${{ fromJSON(toJSON(matrix)).workers }}w
+          path: limits/
+          if-no-files-found: error
+
       - name: Upload screenshots on failure
-        if: failure() && steps.guard.outputs.skip != 'true'
+        if: failure() && steps.guard.outputs.skip != 'true' && github.job != 'limits'
         uses: actions/upload-artifact@v7
         with:
           name: screenshots-${{ matrix.name }}
@@ -616,13 +654,29 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload patch-reject hunks on failure
-        if: failure() && steps.guard.outputs.skip != 'true'
+        if: failure() && steps.guard.outputs.skip != 'true' && github.job != 'limits'
         uses: actions/upload-artifact@v7
         with:
           name: patch-rejects-${{ matrix.name }}
           path: |
             target/**/*.rej
           if-no-files-found: ignore
+
+  limits:
+    if: inputs.forem_limits
+    needs: smoke
+    runs-on: ubuntu-26.04
+    name: Forem / ${{ matrix.ram }} GiB / ${{ matrix.workers }} workers
+    strategy:
+      fail-fast: false
+      matrix:
+        ram: ${{ fromJSON(inputs.forem_limits_scope == '2g-3w' && '[2]' || '[2,4,8]') }}
+        workers: ${{ fromJSON(inputs.forem_limits_scope == '2g-3w' && '[3]' || '[1,2,4,8]') }}
+        include:
+          - *forem
+    services: *services
+    env: *app_env
+    steps: *app_steps
 
   # Rolls every target's baseline comparison up into one job summary, so a
   # single view shows whether the commit fixed (or regressed) any known
