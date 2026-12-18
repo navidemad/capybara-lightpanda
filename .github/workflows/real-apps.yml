@@ -7,9 +7,8 @@ name: Real-apps smoke test
 #   3. Applies .github/real-apps/patches/<target>.patch (after sed-substituting
 #      __CAPYBARA_LIGHTPANDA_PATH__ with the runner-side checkout path)
 #   4. Installs the project's deps and runs the same spec subset as the local run
-#   5. Compares failures against .github/real-apps/baselines/<target>.txt —
-#      known failures (Lightpanda limitations) don't fail the job, only NEW
-#      failures do; baseline entries that now pass surface as warnings.
+#   5. Checks failures and pending examples against separate per-target lists.
+#      New failures, new skips and unexplained failures on strict targets fail the job.
 #
 # Trigger with `workflow_dispatch` to run a subset, or wait for the weekly cron.
 
@@ -574,7 +573,8 @@ jobs:
         # the baseline comparison below — known failures (Lightpanda
         # limitations like the layout-measuring-JS cluster) live in
         # .github/real-apps/baselines/<target>.txt and don't fail the job;
-        # only NEW failures do. `|| true` defers pass/fail to that step.
+        # .github/real-apps/pending/<target>.txt lists accepted skips.
+        # `|| true` defers pass/fail to that step.
         #
         # Minitest targets (`runner: minitest`) get the same report from
         # .github/real-apps/minitest_report.rb, which their patch loads when
@@ -589,7 +589,7 @@ jobs:
               --format json --out "$GITHUB_WORKSPACE/rspec-report.json" || true
           fi
 
-      - name: Compare failures against baseline
+      - name: Check failures and pending examples against baselines
         if: steps.guard.outputs.skip != 'true' && github.job != 'limits'
         env:
           STRICT_CAUSES: ${{ matrix.strict_causes && '1' || '' }}

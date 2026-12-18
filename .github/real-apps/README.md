@@ -15,6 +15,7 @@ against actual production-shape codebases.
 ├── aggregate_baseline.rb       # cross-target summary for the aggregate job
 ├── minitest_report.rb          # RSpec-shaped JSON report for Minitest targets
 ├── baselines/<target>.txt      # known failures per target (may be empty, must exist)
+├── pending/<target>.txt        # reviewed pending examples (absent means none)
 └── patches/
     ├── forem.patch             # was on Chrome over CDP
     ├── solidus.patch           # was on Selenium
@@ -49,6 +50,24 @@ baselines, `causes.yml` and the aggregate job work unchanged. The run is serial
 (`PARALLEL_WORKERS=1`). `script/real-app/spec.sh` follows the same branch but
 gets no `probe.rb` artifacts, because the probe hooks RSpec.
 
+## When an example becomes pending
+
+Every target fails on a newly pending example, including a Minitest skip.
+If one example starts passing and a different one becomes pending, the job
+still fails even though the count stays the same. The job summary names the
+example and the JSON report from `check_baseline.rb` lists it in `new_pending`.
+
+Each line in `pending/<target>.txt` holds an RSpec ID (file and scoped
+index) and the full description, separated by ` # `. The index distinguishes
+examples with identical descriptions. Minitest uses the file and
+`Class#test_name`. A target without a file allows no skips.
+
+Review changes when bumping a target, since a new test can shift RSpec IDs.
+Copy an entry from the job summary only after checking why it was skipped.
+Remove entries that now pass so a later skip fails again. The job reports
+these as `resumed` only after observing a pass, so a filtered run is safe.
+`REFRESH=1` updates only failures and stops if any new skips need review.
+
 ## Why the failures fail
 
 A baseline records *that* something fails, never *why*, and a file of
@@ -62,7 +81,7 @@ the run's failure message. `check_baseline.rb` prints the per-cause tally and
 lists anything matching no cause. The shape of its output (illustrative):
 
 ```
-solidus: 338 examples, 334 passed, 1 pending, 3 failed (baseline 3) — 0 new, 0 fixed
+solidus: 338 examples, 334 passed, 1 pending, 3 failed (baseline 3) — 0 new failures, 0 newly pending, 0 fixed
 
 Known failures by cause:
   selenium-only-api              1  (confirmed)

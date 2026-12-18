@@ -90,14 +90,75 @@ describe "real-apps check_baseline.rb" do
     %w[pending passed].each do |status|
       example["status"] = status
       out, code = run.call(payload, "CHECK_FORMAT" => "json")
-      assert_equal 0, code, out
+      assert_equal(status == "passed" ? 0 : 1, code, out)
       assert_equal(status == "passed" ? [controls] : [], JSON.parse(out).fetch("fixed"))
     end
     out, = run.call(report.call([]), "CHECK_FORMAT" => "json")
     assert_empty JSON.parse(out).fetch("fixed")
   end
 
-  it "counts pending separately and counts examples even when their baseline keys collide" do
+  it "catches a pending swap even when both RSpec examples have the same description and the totals match" do
+    known = File.readlines(File.join(root, ".github/real-apps/pending/forem.txt"), chomp: true).first
+    id, description = known.split(" # ", 2)
+    file = id.split("[").first
+    other_id = "#{file}[99:1]"
+    original = { "id" => id, "file_path" => file, "full_description" => description, "status" => "pending" }
+    other = original.merge("id" => other_id, "status" => "passed")
+    payload = { "examples" => [original, other], "summary" => { "example_count" => 2 } }
+    env = { "CHECK_FORMAT" => "json" }
+
+    out, code = run.call(payload, env, "forem")
+    assert_equal 0, code, out
+    assert_equal 1, JSON.parse(out).fetch("pending")
+    assert_empty JSON.parse(out).fetch("resumed")
+
+    original["status"] = "passed"
+    out, code = run.call(payload, env, "forem")
+    assert_equal 0, code, out
+    assert_equal [known], JSON.parse(out).fetch("resumed")
+
+    other["status"] = "pending"
+    out, code = run.call(payload, env, "forem")
+    assert_equal 1, code, out
+    result = JSON.parse(out)
+    assert_equal 1, result.fetch("pending")
+    assert_equal ["#{other_id} # #{description}"], result.fetch("new_pending")
+    assert_empty result.fetch("new")
+  end
+
+  it "refuses to erase a known failure on refresh when that example was skipped" do
+    Dir.mktmpdir do |dir|
+      FileUtils.cp(script, dir)
+      FileUtils.mkdir_p(File.join(dir, "baselines"))
+      path = File.join(dir, "baselines/goodjob.txt")
+      File.write(path, "#{controls}\n")
+      payload = report.call([[controls, ""]])
+      payload["examples"].first["status"] = "pending"
+      File.write(File.join(dir, "report.json"), JSON.generate(payload))
+
+      out, status = Open3.capture2e({ "REFRESH" => "1" }, RbConfig.ruby, "check_baseline.rb", "goodjob",
+                                    "report.json", chdir: dir)
+      assert_equal 1, status.exitstatus, out
+      assert_includes out, controls
+      assert_equal "#{controls}\n", File.read(path)
+    end
+  end
+
+  it "names a new Minitest skip in the log and job summary even without a pending file" do
+    payload = report.call([["/runner/test/chat_test.rb # ChatTest#test_send", ""]])
+    payload["examples"].first["status"] = "pending"
+    payload["summary"]["example_count"] = 1
+    Dir.mktmpdir do |dir|
+      summary = File.join(dir, "summary.md")
+      env = { "GITHUB_WORKSPACE" => "/runner", "GITHUB_STEP_SUMMARY" => summary }
+      out, code = run.call(payload, env, "campfire")
+      assert_equal 1, code, out
+      assert_includes out, "PENDING test/chat_test.rb # ChatTest#test_send"
+      assert_includes File.read(summary), "test/chat_test.rb # ChatTest#test_send"
+    end
+  end
+
+  it "fails the roll-up on a new skip while counting failures with colliding baseline keys separately" do
     Dir.mktmpdir do |dir|
       payload = report.call([[controls, "a"], [controls, "b"]])
       payload["examples"] << { "status" => "pending", "file_path" => "a", "full_description" => "skipped" }
@@ -106,7 +167,9 @@ describe "real-apps check_baseline.rb" do
       FileUtils.mkdir_p(File.join(dir, "rspec-report-goodjob"))
       File.write(File.join(dir, "rspec-report-goodjob", "rspec-report.json"), JSON.generate(payload))
       out, status = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil }, RbConfig.ruby, aggregate, dir)
-      assert_predicate status, :success?, out
+      assert_equal 1, status.exitstatus, out
+      assert_includes out, "1 newly pending"
+      assert_includes out, "a # skipped"
       assert_includes out, "**1 passed**, **1 pending**, **2 failed**"
       assert_includes out, "| goodjob | 4 | 1 | 1 | 2 | 1 | 0 | 0 |"
     end
