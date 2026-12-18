@@ -21,6 +21,7 @@
 
 require "json"
 require "shellwords"
+require_relative "pending_review"
 
 reports_dir = ARGV[0] or abort "usage: aggregate_baseline.rb <reports_dir>"
 abort "reports dir not found: #{reports_dir}" unless File.directory?(reports_dir)
@@ -88,6 +89,8 @@ ok.each do |r|
   lines << ""
   lines << "## ❌ Newly pending in #{r['target']}"
   r["new_pending"].each { |k| lines << "- `#{k}`" }
+  lines << ""
+  lines << PendingReview.instructions(r["target"])
 end
 
 unexplained_targets = ok.select { |r| r["unexplained"]&.any? }

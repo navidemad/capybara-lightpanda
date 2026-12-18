@@ -45,6 +45,7 @@ describe "real-apps check_baseline.rb" do
 
     assert_equal 0, code, out
     assert_match(/goodjob-focus-outline .* — Run focus outline/, out)
+    refute_includes out, ".github/real-apps/pending/"
     refute_match(/undiagnosed/, out)
   end
 
@@ -124,11 +125,18 @@ describe "real-apps check_baseline.rb" do
     assert_equal 1, result.fetch("pending")
     assert_equal ["#{other_id} # #{description}"], result.fetch("new_pending")
     assert_empty result.fetch("new")
+
+    out, code = run.call(payload, {}, "forem")
+    assert_equal 1, code, out
+    assert_includes out, "PENDING #{other_id} # #{description}"
+    assert_includes out, "remove from .github/real-apps/pending/forem.txt"
+    assert_includes out, "PASS #{known}"
   end
 
   it "refuses to erase a known failure on refresh when that example was skipped" do
     Dir.mktmpdir do |dir|
       FileUtils.cp(script, dir)
+      FileUtils.cp(File.join(root, ".github/real-apps/pending_review.rb"), dir)
       FileUtils.mkdir_p(File.join(dir, "baselines"))
       path = File.join(dir, "baselines/goodjob.txt")
       File.write(path, "#{controls}\n")
@@ -140,11 +148,13 @@ describe "real-apps check_baseline.rb" do
                                     "report.json", chdir: dir)
       assert_equal 1, status.exitstatus, out
       assert_includes out, controls
+      assert_includes out, ".github/real-apps/pending/goodjob.txt"
+      assert_includes out, "Only if the skip is intentional"
       assert_equal "#{controls}\n", File.read(path)
     end
   end
 
-  it "names a new Minitest skip in the log and job summary even without a pending file" do
+  it "explains how to review a skip in both failure messages even when the target has no pending file" do
     payload = report.call([["/runner/test/chat_test.rb # ChatTest#test_send", ""]])
     payload["examples"].first["status"] = "pending"
     payload["summary"]["example_count"] = 1
@@ -154,7 +164,15 @@ describe "real-apps check_baseline.rb" do
       out, code = run.call(payload, env, "campfire")
       assert_equal 1, code, out
       assert_includes out, "PENDING test/chat_test.rb # ChatTest#test_send"
-      assert_includes File.read(summary), "test/chat_test.rb # ChatTest#test_send"
+      [out, File.read(summary)].each do |message|
+        assert_includes message, "test/chat_test.rb # ChatTest#test_send"
+        assert_includes message, "Check why"
+        assert_includes message, "rerun"
+        assert_includes message, "passes automatically"
+        assert_includes message, "Only if the skip is intentional"
+        assert_includes message, "omit the `PENDING` label"
+        assert_includes message, ".github/real-apps/pending/campfire.txt"
+      end
     end
   end
 
@@ -170,6 +188,8 @@ describe "real-apps check_baseline.rb" do
       assert_equal 1, status.exitstatus, out
       assert_includes out, "1 newly pending"
       assert_includes out, "a # skipped"
+      assert_includes out, "Only if the skip is intentional"
+      assert_includes out, ".github/real-apps/pending/goodjob.txt"
       assert_includes out, "**1 passed**, **1 pending**, **2 failed**"
       assert_includes out, "| goodjob | 4 | 1 | 1 | 2 | 1 | 0 | 0 |"
     end
