@@ -20,6 +20,10 @@ on:
         description: "Comma-separated list of targets (forem,solidus,spree,decidim,mastodon,alonetone,campfire,goodjob,tryruby,alchemycms,advent) or 'all'"
         default: "all"
         type: string
+      forem_benchmark:
+        description: "After the Forem smoke test, compare Chrome and Lightpanda with 1, 2, 4 and 8 workers"
+        type: boolean
+        default: false
       lightpanda_version:
         description: "Lightpanda to run: 'nightly' or a release tag such as 1.0.8"
         default: "nightly"
@@ -428,6 +432,13 @@ jobs:
         working-directory: target/${{ matrix.work_dir }}
         run: bundle config set build.idn-ruby --with-idn-dir=/usr
 
+      - name: Include Forem's original Cuprite dependency for the benchmark
+        if: steps.guard.outputs.skip != 'true' && matrix.name == 'forem' && inputs.forem_benchmark
+        working-directory: target
+        run: |
+          git show HEAD:Gemfile | grep -E '^  gem "cuprite",' >> Gemfile
+          google-chrome --version
+
       - name: Bundle install
         if: steps.guard.outputs.skip != 'true'
         working-directory: target/${{ matrix.work_dir }}
@@ -578,6 +589,21 @@ jobs:
           name: rspec-report-${{ matrix.name }}
           path: rspec-report.json
           if-no-files-found: ignore
+
+      - name: Compare Forem workers on this runner
+        if: steps.guard.outputs.skip != 'true' && matrix.name == 'forem' && inputs.forem_benchmark
+        working-directory: target
+        timeout-minutes: 45
+        env:
+          LIGHTPANDA_CACHE_TIME: "0"
+        run: ruby ../capybara-lightpanda/.github/real-apps/forem_benchmark.rb
+
+      - name: Upload Forem benchmark reports
+        if: always() && matrix.name == 'forem' && inputs.forem_benchmark
+        uses: actions/upload-artifact@v7
+        with:
+          name: forem-benchmark
+          path: forem-benchmark/
 
       - name: Upload screenshots on failure
         if: failure() && steps.guard.outputs.skip != 'true'
