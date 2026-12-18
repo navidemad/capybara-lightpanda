@@ -115,7 +115,7 @@ describe "real-apps check_baseline.rb" do
 
     original["status"] = "passed"
     out, code = run.call(payload, env, "forem")
-    assert_equal 0, code, out
+    assert_equal 1, code, out
     assert_equal [known], JSON.parse(out).fetch("resumed")
 
     other["status"] = "pending"
@@ -131,6 +131,35 @@ describe "real-apps check_baseline.rb" do
     assert_includes out, "PENDING #{other_id} # #{description}"
     assert_includes out, "remove from .github/real-apps/pending/forem.txt"
     assert_includes out, "PASS #{known}"
+  end
+
+  it "requires removing a stale entry after a pass but ignores an example missing from a filtered run" do
+    known = File.readlines(File.join(root, ".github/real-apps/pending/forem.txt"), chomp: true).first
+    id, description = known.split(" # ", 2)
+    example = { "id" => id, "file_path" => id.split("[").first, "full_description" => description,
+                "status" => "passed", }
+    payload = { "examples" => [example], "summary" => { "example_count" => 1 } }
+
+    Dir.mktmpdir do |dir|
+      summary = File.join(dir, "summary.md")
+      out, code = run.call(payload, { "GITHUB_STEP_SUMMARY" => summary }, "forem")
+      assert_equal 1, code, out
+      assert_includes out, "PASS #{known}"
+      assert_includes File.read(summary), ".github/real-apps/pending/forem.txt"
+
+      FileUtils.mkdir_p(File.join(dir, "rspec-report-forem"))
+      File.write(File.join(dir, "rspec-report-forem", "rspec-report.json"), JSON.generate(payload))
+      out, status = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil }, RbConfig.ruby, aggregate, dir)
+      assert_equal 1, status.exitstatus, out
+      assert_includes out, known
+      assert_includes out, ".github/real-apps/pending/forem.txt"
+      assert_includes out, "**1 passed**, **0 pending**, **0 failed**"
+    end
+
+    example["id"] = "./other_spec.rb[1:1]"
+    out, code = run.call(payload, { "CHECK_FORMAT" => "json" }, "forem")
+    assert_equal 0, code, out
+    assert_empty JSON.parse(out).fetch("resumed")
   end
 
   it "refuses to erase a known failure on refresh when that example was skipped" do

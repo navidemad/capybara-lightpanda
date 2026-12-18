@@ -14,11 +14,12 @@
 #   - rspec recorded errors outside of examples, or ran 0 examples
 #   - any example fails that is NOT in the baseline (a regression)
 #   - a pending example or Minitest skip is absent from pending/<target>.txt
+#   - a listed pending example now passes
 #   - STRICT_CAUSES=1 and a baseline example fails with a message no cause in
 #     causes.yml matches: the example is known, but this failure is not the
 #     diagnosed one, so a different regression may be hiding under its name
 #
-# Exit 0 otherwise. Baseline entries that now pass are reported as warnings —
+# Exit 0 otherwise. Known failures that now pass are reported as warnings —
 # refresh the baseline file to lock in the improvement. To refresh: download
 # the rspec-report-<target> artifact and re-run this script with REFRESH=1 and
 # GITHUB_WORKSPACE set to the path the report's absolute file_paths were written
@@ -129,7 +130,8 @@ end
 # regression instead of letting the baseline hide it.
 strict = ENV["STRICT_CAUSES"] == "1"
 unexplained = strict ? unattributed : []
-failing = !new_failures.empty? || !unexplained.empty? || !new_pending.empty?
+pending_changed = new_pending.any? || resumed.any?
+failing = new_failures.any? || unexplained.any? || pending_changed
 
 # JSON mode: emit the comparison as one machine-readable object and skip the
 # human-readable / step-summary output. The cross-target aggregate job
@@ -159,16 +161,12 @@ if ENV["CHECK_FORMAT"] == "json"
   exit(failing ? 1 : 0)
 end
 
-if ENV["REFRESH"] == "1"
-  unless new_pending.empty?
-    abort "Review newly pending examples before refreshing failures:\n#{new_pending.join("\n")}\n\n" \
-          "#{PendingReview.instructions(target)}"
-  end
-
+if ENV["REFRESH"] == "1" && !pending_changed
   File.write(baseline_path, failed.empty? ? "" : "#{failed.join("\n")}\n")
   puts "Baseline refreshed: #{baseline_path} (#{failed.size} entries)"
   exit 0
 end
+warn "Failure baseline unchanged. Review pending entries first." if ENV["REFRESH"] == "1"
 
 outcomes = "#{passed_count} passed, #{pending_count} pending, #{failed_count} failed"
 puts "#{target}: #{summary['example_count']} examples, #{outcomes} " \
@@ -189,10 +187,10 @@ unless new_pending.empty?
 end
 
 unless resumed.empty?
-  puts "\nPreviously pending examples now passing (remove from #{PendingReview.path(target)}):"
+  puts "\nStale pending entries (remove from #{PendingReview.path(target)} and rerun):"
   resumed.each { |k| puts "  PASS #{k}" }
-  step_summary << "\n**Previously pending examples now passing** (remove from `#{PendingReview.path(target)}`)"
-  resumed.each { |k| step_summary << "- :white_check_mark: `#{k}`" }
+  step_summary << "\n**❌ Stale pending entries** (remove from `#{PendingReview.path(target)}` and rerun)"
+  resumed.each { |k| step_summary << "- `#{k}`" }
 end
 
 unless attributed.empty? && unattributed.empty?

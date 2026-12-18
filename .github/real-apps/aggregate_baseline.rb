@@ -15,7 +15,7 @@
 # rather than re-deriving it. The combined table + fixed/new lists are written
 # to $GITHUB_STEP_SUMMARY (and stdout as a fallback for local runs).
 #
-# Exit 1 for any new failure or newly pending example. The
+# Exit 1 for any new failure, new skip or stale pending entry. The
 # aggregate job is informational (the per-target gate already failed the run),
 # but a non-zero exit keeps the roll-up honest if it's ever used as a gate.
 
@@ -52,13 +52,14 @@ end
 errored, ok = results.partition { |r| r["error"] }
 total_new = ok.sum { |r| r["new"].size }
 total_pending = ok.sum { |r| r["new_pending"].size }
+total_resumed = ok.sum { |r| r["resumed"].size }
 total_fixed = ok.sum { |r| r["fixed"].size }
 
 lines = []
 lines << "# Real-apps baseline roll-up"
 lines << ""
-lines << "**#{total_fixed} fixed**, **#{total_new} new failures**, **#{total_pending} newly pending** " \
-         "across #{ok.size} target(s)."
+lines << "**#{total_fixed} fixed**, **#{total_new} new failures**, **#{total_pending} newly pending**, " \
+         "**#{total_resumed} stale pending entries** across #{ok.size} target(s)."
 lines << ""
 lines << "Of #{ok.sum { |r| r['examples'] }} reported examples, **#{ok.sum { |r| r['passed'] }} passed**, " \
          "**#{ok.sum { |r| r['pending'] }} pending**, " \
@@ -84,13 +85,20 @@ unless not_run.empty?
 end
 
 ok.each do |r|
-  next if r["new_pending"].empty?
+  unless r["new_pending"].empty?
+    lines << ""
+    lines << "## ❌ Newly pending in #{r['target']}"
+    r["new_pending"].each { |k| lines << "- `#{k}`" }
+    lines << ""
+    lines << PendingReview.instructions(r["target"])
+  end
+
+  next if r["resumed"].empty?
 
   lines << ""
-  lines << "## ❌ Newly pending in #{r['target']}"
-  r["new_pending"].each { |k| lines << "- `#{k}`" }
-  lines << ""
-  lines << PendingReview.instructions(r["target"])
+  lines << "## ❌ Stale pending entries in #{r['target']}"
+  lines << "These examples passed. Remove them from `#{PendingReview.path(r['target'])}` and rerun."
+  r["resumed"].each { |k| lines << "- `#{k}`" }
 end
 
 unexplained_targets = ok.select { |r| r["unexplained"]&.any? }
@@ -130,4 +138,4 @@ output = "#{lines.join("\n")}\n"
 File.write(ENV["GITHUB_STEP_SUMMARY"], output, mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
 puts output
 
-exit(total_new.zero? && total_pending.zero? ? 0 : 1)
+exit(total_new.zero? && total_pending.zero? && total_resumed.zero? ? 0 : 1)
