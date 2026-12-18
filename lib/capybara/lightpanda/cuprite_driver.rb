@@ -87,7 +87,7 @@ module Capybara
       private
 
       def build_browser
-        Browser.new(options) do |instance|
+        Browser.new(options, self) do |instance|
           CupriteCookies.new(instance) do
             safe_uri_host(instance.current_url) || safe_uri_host(options[:base_url]) ||
               safe_uri_host(session_options.app_host) || session&.server&.host || "127.0.0.1"

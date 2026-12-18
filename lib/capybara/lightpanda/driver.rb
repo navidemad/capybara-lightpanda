@@ -411,7 +411,7 @@ module Capybara
       private
 
       def build_browser
-        Browser.new(@options)
+        Browser.new(@options, self)
       end
 
       # A node found while a frame is switched to lives in that frame's
