@@ -32,6 +32,7 @@
 
 require "json"
 require "yaml"
+require_relative "pending_review"
 
 target = ARGV[0] or abort "usage: check_baseline.rb <target> <report.json>"
 report_path = ARGV[1] or abort "usage: check_baseline.rb <target> <report.json>"
@@ -159,7 +160,10 @@ if ENV["CHECK_FORMAT"] == "json"
 end
 
 if ENV["REFRESH"] == "1"
-  abort "Review newly pending examples before refreshing failures:\n#{new_pending.join("\n")}" unless new_pending.empty?
+  unless new_pending.empty?
+    abort "Review newly pending examples before refreshing failures:\n#{new_pending.join("\n")}\n\n" \
+          "#{PendingReview.instructions(target)}"
+  end
 
   File.write(baseline_path, failed.empty? ? "" : "#{failed.join("\n")}\n")
   puts "Baseline refreshed: #{baseline_path} (#{failed.size} entries)"
@@ -175,16 +179,19 @@ step_summary = []
 step_summary << "## #{target} — #{outcomes} (baseline #{baseline.size})"
 
 unless new_pending.empty?
+  instructions = PendingReview.instructions(target)
   puts "\nNewly pending examples:"
   new_pending.each { |k| puts "  PENDING #{k}" }
+  puts "\n#{instructions}"
   step_summary << "\n**#{new_pending.size} newly pending**"
   new_pending.each { |k| step_summary << "- :x: `#{k}`" }
+  step_summary << "\n#{instructions}"
 end
 
 unless resumed.empty?
-  puts "\nPreviously pending examples now passing (remove from pending/#{target}.txt):"
+  puts "\nPreviously pending examples now passing (remove from #{PendingReview.path(target)}):"
   resumed.each { |k| puts "  PASS #{k}" }
-  step_summary << "\n**Previously pending examples now passing** (remove from `pending/#{target}.txt`)"
+  step_summary << "\n**Previously pending examples now passing** (remove from `#{PendingReview.path(target)}`)"
   resumed.each { |k| step_summary << "- :white_check_mark: `#{k}`" }
 end
 
