@@ -3,7 +3,7 @@
 # so an OOM kill can't erase the observation or prevent the next trial.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RAILS_ENV:-} == test ]]
-[[ $RAM_GIB =~ ^(2|4|8)$ && $WORKERS =~ ^(1|2|4|8)$ ]]
+[[ $RAM_GIB =~ ^(2|4|8)$ && $WORKERS =~ ^(1|2|3|4|8)$ ]]
 [[ $(docker info --format '{{.CgroupDriver}}') == systemd ]]
 scripts=$(cd "$(dirname "$0")" && pwd)
 out="$GITHUB_WORKSPACE/limits"

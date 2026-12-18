@@ -25,9 +25,14 @@ on:
         type: boolean
         default: false
       forem_limits:
-        description: "Forem only, 12 paired jobs with two CPUs and 2, 4 and 8 GiB. Three trials per browser."
+        description: "Run the Forem benchmark with two CPUs and hard memory limits. Three trials per browser."
         type: boolean
         default: false
+      forem_limits_scope:
+        description: "When forem_limits is enabled, run the full 12-job matrix or only three workers at 2 GiB"
+        type: choice
+        options: [matrix, 2g-3w]
+        default: matrix
       lightpanda_version:
         description: "Lightpanda to run: 'nightly' or a release tag such as 1.0.8"
         default: "nightly"
@@ -665,8 +670,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ram: [2, 4, 8]
-        workers: [1, 2, 4, 8]
+        ram: ${{ fromJSON(inputs.forem_limits_scope == '2g-3w' && '[2]' || '[2,4,8]') }}
+        workers: ${{ fromJSON(inputs.forem_limits_scope == '2g-3w' && '[3]' || '[1,2,4,8]') }}
         include:
           - *forem
     services: *services
