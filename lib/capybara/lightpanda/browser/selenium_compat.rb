@@ -208,19 +208,47 @@ module Capybara
             cookie = all_cookies.find { |entry| entry[:name] == name }
             return cookie if cookie
 
-            error = if defined?(::Selenium::WebDriver::Error::NoSuchCookieError)
-                      ::Selenium::WebDriver::Error::NoSuchCookieError
-                    else
-                      NoSuchCookieError
-                    end
-            raise error, "No cookie named #{name.inspect} for the current document"
+            raise selenium_error(:NoSuchCookieError, "No cookie named #{name.inspect} for the current document")
+          end
+
+          # Selenium's keywords. Without a domain the cookie is host-only for
+          # the current document, as WebDriver specifies; with one it is a domain
+          # cookie, which must cover the document's host.
+          def add_cookie(opts = {})
+            raise ArgumentError, "name is required" unless opts[:name]
+            raise ArgumentError, "value is required" unless opts[:value]
+
+            url = @browser.frame_url
+            cookie = cookie_params(opts).merge!(cookie_scope(url, opts[:domain]&.to_s))
+            result = @browser.execute_cdp("Network.setCookies", cookies: [cookie])
+            if result.is_a?(Hash) && result["success"] == false
+              raise selenium_error(:UnableToSetCookieError, "Lightpanda refused cookie #{cookie[:name].inspect}")
+            end
+
+            nil
+          end
+
+          def delete_cookie(name)
+            raise ArgumentError, "Cookie name cannot be null or empty" if name.nil? || name.to_s.strip.empty?
+
+            expire(@browser.frame_url) { |cookie| cookie["name"] == name.to_s }
           end
 
           def delete_all_cookies
-            # Network.deleteCookies strips the leading dot and can remove a
-            # parent host's private cookie with the same name and path.
-            url = @browser.frame_url
-            expired = document_cookies(url).map do |cookie|
+            expire(@browser.frame_url) { true }
+          end
+
+          private
+
+          def document_cookies(url = @browser.frame_url)
+            @browser.execute_cdp("Network.getCookies", urls: [url]).fetch("cookies")
+          end
+
+          # Network.deleteCookies strips the leading dot and can remove a
+          # parent host's private cookie with the same name and path, so
+          # overwrite each matching cookie with an expired copy instead.
+          def expire(url, &block)
+            expired = document_cookies(url).select(&block).map do |cookie|
               scope = cookie.fetch("domain").start_with?(".") ? { domain: cookie["domain"] } : { url: url }
               cookie.slice("name", "value", "path", "secure", "httpOnly").merge(scope, expires: 1)
             end
@@ -228,10 +256,47 @@ module Capybara
             nil
           end
 
-          private
+          # Lightpanda reads a domain without a leading dot as host-only, while
+          # WebDriver's domain field always makes a domain cookie.
+          def cookie_scope(url, domain)
+            host = URI(url).host
+            if host.nil? || host.empty?
+              raise selenium_error(:UnableToSetCookieError, "Visit a page before adding a cookie (at #{url})")
+            end
+            return { url: url } unless domain
 
-          def document_cookies(url = @browser.frame_url)
-            @browser.execute_cdp("Network.getCookies", urls: [url]).fetch("cookies")
+            bare = domain.delete_prefix(".").downcase
+            unless host.casecmp?(bare) || host.downcase.end_with?(".#{bare}")
+              raise selenium_error(:InvalidCookieDomainError, "Cookie domain #{domain.inspect} does not cover #{host}")
+            end
+
+            { domain: ".#{bare}" }
+          end
+
+          def cookie_params(opts)
+            cookie = { name: opts[:name].to_s, value: opts[:value].to_s, path: opts[:path] || "/",
+                       secure: opts[:secure] || false, httpOnly: opts[:http_only] || opts[:httpOnly] || false, }
+            same_site = opts[:same_site] || opts[:sameSite]
+            cookie[:sameSite] = same_site.to_s.capitalize if same_site
+            cookie[:expires] = seconds_from(opts[:expires]) if opts[:expires]
+            cookie
+          end
+
+          def seconds_from(value)
+            case value
+            when DateTime then value.to_time.to_i
+            when Time, Numeric then value.to_i
+            else raise ArgumentError, "invalid value for expiration date: #{value.inspect}"
+            end
+          end
+
+          def selenium_error(name, message)
+            error = if defined?(::Selenium::WebDriver::Error) && ::Selenium::WebDriver::Error.const_defined?(name)
+                      ::Selenium::WebDriver::Error.const_get(name)
+                    else
+                      Capybara::Lightpanda.const_get(name)
+                    end
+            error.new(message)
           end
         end
 

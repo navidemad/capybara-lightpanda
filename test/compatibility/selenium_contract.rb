@@ -48,6 +48,10 @@ class SeleniumContractTest < Minitest::Test
                   "content-disposition" => 'attachment; filename="report.bin"', }
       next [200, headers, [env.fetch("QUERY_STRING")]]
     end
+    if env["PATH_INFO"].end_with?("/cookies")
+      next [200, { "content-type" => "text/html" }, ["<p id=\"cookies\">#{env.fetch('HTTP_COOKIE', 'none')}</p>"]]
+    end
+
     body = env["PATH_INFO"] == "/" ? '<iframe src="/admin/frame"></iframe>' : "<title>Consent</title>"
     [200, { "content-type" => "text/html" }, [body]]
   end
@@ -382,5 +386,70 @@ class SeleniumContractTest < Minitest::Test
     assert_equal "keep", manager.cookie_named("private")[:value]
     others = @browser.execute_cdp("Network.getCookies", urls: ["http://other.example/"]).fetch("cookies")
     assert_equal(["other"], others.map { |entry| entry["name"] })
+  end
+
+  # Rails 8's authentication generator leaves system tests to sign in through
+  # the browser; suites shortcut it with a session cookie set through
+  # `manage.add_cookie` before visiting a protected page. Without it the helper
+  # had to be rewritten around `page.driver.set_cookie` before any test ran.
+  def test_sign_in_helper_sets_a_session_cookie_the_server_receives_and_signs_out
+    manager = @browser.manage
+    assert_nil manager.add_cookie(name: "session_id", value: "signed-token")
+    @page.visit("/cookies")
+    assert_equal "session_id=signed-token", @page.find("#cookies").text
+
+    assert_equal({ name: "session_id", value: "signed-token", path: "/", domain: URI(@page.current_url).host,
+                   expires: nil, secure: false, http_only: false, same_site: "Lax", },
+                 manager.cookie_named("session_id"))
+
+    assert_nil manager.delete_cookie("session_id")
+    assert_raises(Selenium::WebDriver::Error::NoSuchCookieError) { manager.cookie_named("session_id") }
+    @page.visit("/cookies")
+    assert_equal "none", @page.find("#cookies").text
+  end
+
+  def test_add_cookie_applies_seleniums_attributes
+    expires = Time.now + 3600
+    @page.visit("/admin")
+    manager = @browser.manage
+    manager.add_cookie(name: "remember", value: "me", path: "/admin", http_only: true, same_site: "Strict",
+                       expires: expires)
+    cookie = manager.cookie_named("remember")
+    assert_equal ["/admin", true, "Strict"], cookie.values_at(:path, :http_only, :same_site)
+    assert_in_delta expires.to_i, cookie.fetch(:expires).to_time.to_i, 1
+
+    @page.visit("/cookies")
+    assert_equal "none", @page.find("#cookies").text, "a cookie scoped to /admin leaked to /"
+    @page.visit("/admin/cookies")
+    assert_equal "remember=me", @page.find("#cookies").text
+  end
+
+  # A shared helper that signs in on a tenant subdomain sets the cookie on
+  # the parent domain, then signs out with delete_cookie.
+  def test_domain_cookie_reaches_the_parent_host_and_delete_cookie_removes_it
+    url = URI(@page.current_url)
+    url.host = "child.parent.localhost"
+    @page.visit(url.to_s)
+    @browser.manage.add_cookie(name: "tenant", value: "acme", domain: "parent.localhost")
+    url.host = "parent.localhost"
+    url.path = "/cookies"
+    @page.visit(url.to_s)
+    assert_equal "tenant=acme", @page.find("#cookies").text
+
+    @browser.manage.delete_cookie("tenant")
+    @page.visit(url.to_s)
+    assert_equal "none", @page.find("#cookies").text
+  end
+
+  def test_add_cookie_rejects_what_selenium_rejects
+    manager = @browser.manage
+    assert_raises(ArgumentError) { manager.add_cookie(value: "anonymous") }
+    assert_raises(ArgumentError) { manager.add_cookie(name: "missing") }
+    assert_raises(ArgumentError) { manager.add_cookie(name: "bad", value: "date", expires: "tomorrow") }
+    assert_raises(ArgumentError) { manager.delete_cookie(" ") }
+    assert_raises(Selenium::WebDriver::Error::InvalidCookieDomainError) do
+      manager.add_cookie(name: "elsewhere", value: "x", domain: "other.example")
+    end
+    assert_empty manager.all_cookies
   end
 end
