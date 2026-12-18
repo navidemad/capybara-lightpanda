@@ -27,6 +27,16 @@ describe "Capybara::Lightpanda selenium compatibility" do
 
   after { session.reset_session! }
 
+  it "reads the current computed accessible name from the browser" do
+    session.visit("/lightpanda/simple")
+    session.execute_script('document.body.innerHTML = `<button aria-label="Save">+</button>`')
+    button = session.find("button").native
+
+    assert_equal "Save", button.accessible_name
+    session.execute_script('document.querySelector("button").removeAttribute("aria-label")')
+    assert_equal "+", button.accessible_name
+  end
+
   describe "Browser#logs" do
     before do
       session.visit("/lightpanda/console_logs")

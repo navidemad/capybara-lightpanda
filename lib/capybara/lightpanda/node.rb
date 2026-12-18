@@ -45,6 +45,13 @@ module Capybara
         call("function() { return this.textContent }")
       end
 
+      def accessible_name
+        call("function() {}") # Apply the same detached-node guard as text.
+        tree = driver.browser.page_command("Accessibility.getPartialAXTree", objectId: remote_object_id,
+                                                                             fetchRelatives: false)
+        tree.dig("nodes", 0, "name", "value").to_s
+      end
+
       def all_text
         filter_text(call("function() { return this.textContent }"))
       end
