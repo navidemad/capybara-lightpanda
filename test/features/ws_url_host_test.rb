@@ -10,7 +10,7 @@ require_relative "../test_helper"
 # lookup with its address, which is what a rebinding attack looks like. That
 # rejected `localhost` too, so a user-supplied `ws_url:` had to say 127.0.0.1.
 #
-# #3256 (build >= 8875, in the 12015 floor) carves out the one name browsers
+# #3256 (build >= 8875, in the floor) carves out the one name browsers
 # hardwire to loopback without a DNS lookup: the exact lowercase
 # `localhost:<port>` form. Bare `localhost`, `LOCALHOST:<port>` and
 # `localhost.evil.com:<port>` are still refused — those rejections are not

@@ -131,7 +131,9 @@ describe Capybara::Lightpanda::Process do
     it "builds the full serve command line, message-size + stylesheet flags included" do
       assert_equal %w[serve --host 127.0.0.1 --port 0 --log_level info
                       --cdp-max-message-size 104857600 --load-resources stylesheet
-                      --experimental-features animation --experimental-features serviceworker],
+                      --cdp-allow-timezone-override
+                      --experimental-features animation --experimental-features serviceworker
+                      --experimental-features webgl --experimental-features computedstyle],
                    process.send(:build_args)
     end
 
@@ -141,7 +143,9 @@ describe Capybara::Lightpanda::Process do
       it "passes them through" do
         assert_equal %w[serve --host 0.0.0.0 --port 9333 --log_level info
                         --cdp-max-message-size 104857600 --load-resources stylesheet
-                        --experimental-features animation --experimental-features serviceworker],
+                        --cdp-allow-timezone-override
+                        --experimental-features animation --experimental-features serviceworker
+                        --experimental-features webgl --experimental-features computedstyle],
                      process.send(:build_args)
       end
     end
@@ -164,92 +168,6 @@ describe Capybara::Lightpanda::Process do
       value = process.send(:build_args).each_cons(2).find { |flag, _| flag == "--load-resources" }.last
 
       refute_match(/iframe|worker/, value)
-    end
-
-    # Without the flag a build that supports runtime zones still ignores
-    # Emulation.setTimezoneOverride, so a Cuprite suite's per-test zone raises.
-    # With it, a binary below #4701 exits at boot: the gate must hold exactly
-    # at 12374 for a nightly, and at 1.0.6 (the first release cut after 12374)
-    # for a release, which prints no counter.
-    describe "runtime timezone override" do
-      flag = "--cdp-allow-timezone-override"
-
-      it "is passed from build 12374" do
-        process.instance_variable_set(:@nightly_build, Gem::Version.new("12374"))
-        assert_includes process.send(:build_args), flag
-      end
-
-      it "is withheld from the build before" do
-        process.instance_variable_set(:@nightly_build, Gem::Version.new("12373"))
-        refute_includes process.send(:build_args), flag
-      end
-
-      it "is passed from release 1.0.6" do
-        process.instance_variable_set(:@release, Gem::Version.new("1.0.6"))
-        assert_includes process.send(:build_args), flag
-      end
-
-      # A default install must get per-test zones, or a Cuprite suite's
-      # page.command("Emulation.setTimezoneOverride") raises out of the box.
-      it "is passed to the release a default install downloads" do
-        process.instance_variable_set(:@release, Gem::Version.new(Capybara::Lightpanda::Binary::DEFAULT_VERSION))
-        assert_includes process.send(:build_args), flag
-      end
-
-      it "is withheld from release 1.0.5, which exits on the flag" do
-        process.instance_variable_set(:@release, Gem::Version.new("1.0.5"))
-        refute_includes process.send(:build_args), flag
-      end
-
-      it "is withheld when the version is unknown" do
-        refute_includes process.send(:build_args), flag
-      end
-    end
-
-    describe "experimental browser features" do
-      def experimental_features
-        process.send(:build_args).each_cons(2).filter_map do |flag, value|
-          value if flag == "--experimental-features"
-        end
-      end
-
-      it "keeps the minimum release bootable while enabling animation and service workers" do
-        process.instance_variable_set(:@release, release_floor)
-        assert_equal %w[animation serviceworker], experimental_features
-      end
-
-      it "enables the WebGL stub on 1.0.7 without passing the unsupported computed-style flag" do
-        process.instance_variable_set(:@release, Gem::Version.new("1.0.7"))
-        assert_equal %w[animation serviceworker webgl], experimental_features
-      end
-
-      # 1.0.8 is the first release with #4935: pinned users get the same
-      # stylesheet reads as nightly users, and 1.0.7 never sees the flag it
-      # would reject at startup.
-      it "enables computed styles from release 1.0.8" do
-        process.instance_variable_set(:@release, Gem::Version.new("1.0.8"))
-        assert_equal %w[animation serviceworker webgl computedstyle], experimental_features
-      end
-
-      it "leaves WebGL off before its nightly build" do
-        process.instance_variable_set(:@nightly_build, Gem::Version.new("12540"))
-        assert_equal %w[animation serviceworker], experimental_features
-      end
-
-      it "enables WebGL at its nightly build" do
-        process.instance_variable_set(:@nightly_build, Gem::Version.new("12541"))
-        assert_equal %w[animation serviceworker webgl], experimental_features
-      end
-
-      it "keeps the previous nightly bootable when computed styles are unavailable" do
-        process.instance_variable_set(:@nightly_build, Gem::Version.new("12853"))
-        assert_equal %w[animation serviceworker webgl], experimental_features
-      end
-
-      it "enables stylesheet computed values at build 12854" do
-        process.instance_variable_set(:@nightly_build, Gem::Version.new("12854"))
-        assert_equal %w[animation serviceworker webgl computedstyle], experimental_features
-      end
     end
 
     # Two caps that drift apart kill the session on messages between them:
@@ -321,7 +239,7 @@ describe Capybara::Lightpanda::Process do
     end
 
     it "rejects a tagged release below the floor" do
-      Open3.stubs(:capture3).returns(["0.3.4\n", "", stub(success?: true)])
+      Open3.stubs(:capture3).returns(["1.0.7\n", "", stub(success?: true)])
       Capybara::Lightpanda::Binary.stubs(:update_hint).returns("hint")
 
       error = assert_raises(Capybara::Lightpanda::BinaryError) do
@@ -376,7 +294,7 @@ describe Capybara::Lightpanda::Process do
     # release is acceptable precisely because its own commit count clears
     # MINIMUM_NIGHTLY_BUILD. If a floor bump moves one without the other, the
     # release channel starts accepting binaries the nightly channel rejects.
-    it "keeps the release floor at or above the nightly floor" do
+    it "requires the same browser commit on the release and nightly channels" do
       release_builds = {
         Gem::Version.new("0.3.5") => Gem::Version.new("8165"),
         Gem::Version.new("0.3.6") => Gem::Version.new("8318"),
@@ -388,13 +306,14 @@ describe Capybara::Lightpanda::Process do
         Gem::Version.new("1.0.2") => Gem::Version.new("10965"),
         Gem::Version.new("1.0.3") => Gem::Version.new("11647"),
         Gem::Version.new("1.0.4") => Gem::Version.new("12015"),
+        Gem::Version.new("1.0.8") => Gem::Version.new("13033"),
       }
       build = release_builds[release_floor]
 
       refute_nil build, "MINIMUM_RELEASE #{release_floor} has no recorded build number — " \
                         "add it here (git rev-list --count <tag>) when bumping the pin"
-      assert_operator build, :>=, floor,
-                      "MINIMUM_RELEASE #{release_floor} is build #{build}, below the nightly floor #{floor}"
+      assert_equal build, floor,
+                   "MINIMUM_RELEASE #{release_floor} is build #{build}, but the nightly floor is #{floor}"
     end
 
     it "rejects versions it cannot parse — never assume an unknown build is new enough" do

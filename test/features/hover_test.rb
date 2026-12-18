@@ -31,15 +31,8 @@ describe "Capybara::Lightpanda::Node#hover" do
 
   # Lightpanda #4984 (12925, in 1.0.8) matches CSS :hover against the native
   # pointer target, so a menu that only a stylesheet `:hover` rule reveals
-  # opens under `hover`. The docs claim it for the default browser.
+  # opens under `hover`.
   it "reveals content shown only by a CSS :hover rule" do
-    browser = session.driver.browser
-    supported = if browser.nightly_build
-                  browser.nightly_build >= Gem::Version.new("12925")
-                else
-                  browser.release && browser.release >= Gem::Version.new("1.0.8")
-                end
-    skip "CSS :hover matching needs Lightpanda 1.0.8 or nightly 12925" unless supported
     assert session.has_no_css?("#reveal", visible: true, wait: 0)
 
     session.find(:css, "#box").hover

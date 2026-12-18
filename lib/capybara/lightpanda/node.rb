@@ -452,8 +452,7 @@ module Capybara
       # A drag that isn't HTML5 (Dragula, jsTree, SortableJS in fallback mode,
       # jQuery UI) follows the pointer: trusted mousedown on the source,
       # mousemoves with the button held, mouseup over the target. Lightpanda
-      # hit-tests each CDP mouse event against its layout (exact from 1.0.5;
-      # approximate on the 1.0.4 floor), so the libraries see the element
+      # hit-tests each CDP mouse event against its layout, so libraries see the element
       # under the pointer as in Chrome. Several moves, each after `delay`,
       # get past the libraries' drag thresholds and animation frames.
       def pointer_drag_to(other, delay, keys)
@@ -808,10 +807,8 @@ module Capybara
           // browser a pointer click on a container lands on its frontmost
           // descendant: THAT element is the event target, and the sequence
           // bubbles UP from there (so the container's own handlers still fire).
-          // Lightpanda's geometry is approximate (5px stacked boxes on the
-          // 1.0.4 floor), so document.elementFromPoint(center) can't be relied
-          // on to find that descendant — so
-          // when `this` is a plain non-interactive wrapper we walk DOWN to the
+          // Lightpanda's approximate geometry makes elementFromPoint(center)
+          // unreliable. For a plain non-interactive wrapper we walk DOWN to the
           // first visible child, repeatedly, stopping at the first element that
           // is itself interactive or carries a click handler (onclick /
           // role=button). That lands on the element a centered pointer would
