@@ -70,7 +70,7 @@ Here is how browser provisioning works:
 
 ### Linux browser requirements { #linux-runtime }
 
-The official Lightpanda 1.0.9 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
+The official Lightpanda 1.0.10 binary needs glibc 2.38 on arm64 or 2.35 on x86_64.
 Debian 12 (Bookworm) ships 2.36, so its x86_64 image meets the requirement.
 For arm64, run the browser on Debian 13 (Trixie) or Ubuntu 24.04.
 Check the browser host with `uname -m` and `getconf GNU_LIBC_VERSION`.
@@ -113,8 +113,8 @@ end
 ### Choosing the browser version { #pinning }
 
 Each version of the gem downloads one Lightpanda release: the one it was
-validated against (1.0.9 for this version). It lands in its own
-version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.9`) and is never
+validated against (1.0.10 for this version). It lands in its own
+version-scoped file (`~/.cache/lightpanda/lightpanda-1.0.10`) and is never
 refreshed on age, so the browser changes only when you upgrade the gem. Cache
 that directory in CI and the browser is as reproducible as your `Gemfile.lock`.
 
