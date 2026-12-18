@@ -27,8 +27,9 @@ module Capybara
         # Alchemy's picture overlay queues navigation keys for whichever
         # element has focus when the caller performs the actions.
         class KeyboardActions
-          NAVIGATION_KEYS = { tab: :tab, arrow_left: :left, arrow_right: :right, arrow_up: :up, arrow_down: :down,
-                              left: :left, right: :right, up: :up, down: :down, enter: :numpad_enter, }.freeze
+          NAVIGATION_KEYS = { arrow_left: :left, arrow_right: :right, arrow_up: :up, arrow_down: :down,
+                              left: :left, right: :right, up: :up, down: :down, enter: :numpad_enter,
+                              tab: :tab, }.freeze
 
           def initialize(browser)
             @browser = browser
