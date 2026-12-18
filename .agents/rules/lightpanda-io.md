@@ -1,6 +1,6 @@
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-18 at `ade493fe7` (13445). Published macOS arm64 nightly `ae107819d` (13427). Release 1.0.10 (`eced51f07`, 13365) shares RC1’s commit. The gem pins 1.0.9 (13186).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-18 at `ade493fe7` (13445). Published macOS arm64 nightly `ae107819d` (13427). Release 1.0.10 (`eced51f07`, 13365) shares RC1’s commit. The gem pins 1.0.10.
 
 ## Version and transport constraints
 
@@ -152,9 +152,9 @@ Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, s
 - With `--experimental-features computedstyle`, `getComputedStyle` resolves `font-size` and lengths (#5092/#5101, 13130/13144) and `background-image` (#5063, 13048). The cascade honors `@layer` (#5077, 13165) and innerText preserves `white-space: pre-line` newlines (#5096, 13174).
 - Page.getLayoutMetrics includes scroll offsets (#5120, 13169). Popups are separate pages (#5121, 13180) but do not yet announce their targets. The gem leaves experimental privatecache off.
 
-Release 1.0.10 (13365). All 15 window and color-scheme tests passed on the stable macOS arm64 binary (2026-12-18). The full results apply to RC1 only (936 Minitest passes, 1,435 active shared examples green, 0/8 skipped examples passing when forced).
+Release 1.0.10 (13365). On macOS arm64 (2026-12-18), all 931 Minitest cases and 1,439 active shared examples passed. The skip audit forced eight pending examples and none passed. Separately, lifting the feature filters yielded 26 passes out of 85 (windows 12/61, scroll 8/16, spatial 6/8).
 
-The [Linux RC1 matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50174515799) passed all five Solidus and three Advent examples that [failed on 1.0.9](https://github.com/navidemad/capybara-lightpanda/actions/runs/49556084797). GoodJob still expects a solid focus outline and gets none (#5197).
+The [Linux stable matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354181538) passed 722 examples across 11 apps with 19 pending. All five Solidus and three Advent failures from [1.0.9](https://github.com/navidemad/capybara-lightpanda/actions/runs/49556084797) passed. Only GoodJob’s focus outline still failed.
 
 - From #5128 (13198), media queries match light and report no preference for reduced motion and contrast. Builds 12702–13197 honor link media but match neither color scheme, so Solidus loses both admin stylesheets. Emulation.setEmulatedMedia remains a no-op.
 - From #4977 (13240), showModal() focuses the dialog’s autofocus field on RC1 and nightly 13395. This lets the Advent gallery handle arrow keys.
@@ -163,7 +163,7 @@ The [Linux RC1 matrix](https://github.com/navidemad/capybara-lightpanda/actions/
 - Pending XHR and FileReader keep their JS properties across GC from #5208 (13363).
 - Network.emulateNetworkConditions switched navigator.onLine to false on 13271 and reset restored it. 1.0.9 rejects offline mode. Download filenames from URLs and Content-Disposition are percent-decoded from #5141 (13211).
 - From #5151 (13263), discovery reports popup targets with openerId and openerFrameId. Auto-attach can attach them. This does not add window switching to Driver.
-- With a focused child, `outline: 3px solid red` on a :focus-within parent computed to outlineStyle `none` on stable and `solid` on nightly 13427 (#5198, 13422). Check GoodJob sizing separately. An earlier patched build reached 32px against a 38px minimum.
+- With a focused child, `outline: 3px solid red` on a :focus-within parent computed to outlineStyle `none` on stable and `solid` on nightly 13427 (#5198, 13422). Check GoodJob sizing separately. The [Linux nightly run](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354186224) passed the outline check and measured 32px against a 38px minimum at performance_spec.rb:278.
 - Element geometry can shift with shrink-to-fit wrapping (#5222, 13377), block flow through display:contents (#5226, 13379), loaded image dimensions (#5132, 13391) and clipped aspect-ratio boxes (#5240, 13399). #5244 changes hit order for overlapping boxes and horizontal scrollIntoView. #5246 changes flex row alignment.
 - Window methods such as setTimeout use the owning frame’s realm from #5223 (13397). #5243 extends frame ownership to fetch, matchMedia and open. Keep CDP handle scoping separate.
 
@@ -174,7 +174,7 @@ The [Linux RC1 matrix](https://github.com/navidemad/capybara-lightpanda/actions/
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
 | #5171 | Isolation | Same-origin pages in one context share sessionStorage. Check before adding popup support. |
 | #5209 | Interception | The opener’s Fetch session can miss popup requests. Use browser-level interception from #5242. |
-| #5274 | Navigation | An empty href can fail to reload on activation. Check the driver click path separately. |
+| #5274 | Navigation | Clicking a link with an empty href through the driver retained a window marker on 1.0.8–1.0.10 and nightly 13427. |
 | #5253 | Requests | `new Request(url).signal` was null on 1.0.9, 1.0.10-rc1 and 13395. Passing it to AbortSignal.any can fail before fetch. |
 | #5192 | Memory | Long-lived SPAs can retain detached DOM nodes until page teardown. |
 

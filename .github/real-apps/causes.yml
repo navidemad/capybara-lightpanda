@@ -41,32 +41,9 @@ goodjob-focus-outline:
   confidence: confirmed
   summary: >-
     The range input gets focus and its parent matches :focus-within.
-    Two gaps affect the outline on 1.0.9, nightly 13271 and build 13293.
-    A focused parent ignores outline-style: solid (#5162), and even an
-    unconditional outline: 3px solid red leaves outlineStyle at "none".
-    Only the unconditional longhand reports "solid".
-  reference: "lightpanda-io/browser#5162"
+    Release 1.0.10 applies outline-style on its own but still ignores
+    outline shorthand. The shorthand fix landed in build 13422.
+  reference: "lightpanda-io/browser#5198"
   driver_hint: Run focus outline assertions with Cuprite (Chrome).
   patterns:
     - '^\./spec/system/performance_spec\.rb # Performance Page presents standard-size range controls[^\n]*\n ?expected: "solid" got: "none" \(compared using ==\) ?$'
-
-advent-editor-caret:
-  confidence: confirmed
-  summary: >-
-    Ctrl+End leaves the caret at the start of the comment and reply editors.
-    Both saves succeed with the new text prepended to the existing text.
-  reference: "lightpanda-io/browser#4972"
-  patterns:
-    - '^\./spec/system/comments_spec\.rb # [^\n]*edits and deletes a comment\nexpected to find visible css "\.content" with text "Read it twice \(and loved it\)".*Also found " \(and loved it\)Read it twice"'
-    - '^\./spec/system/replies_spec\.rb # .*\nexpected to find text "Inertia Rails \(just released!\)" in .*\(just released!\)Inertia Rails'
-
-advent-dialog-focus:
-  confidence: confirmed
-  summary: >-
-    The keyboard gallery opens on the second image, but ArrowRight does not
-    advance it. The handler listens on the dialog and showModal() leaves
-    keyboard focus on the opener. The original example fails on 1.0.9 and
-    passes on nightly 13271 with the dialog focusing fix (#4977, 13240).
-  reference: "lightpanda-io/browser#4970"
-  patterns:
-    - '^\./spec/system/lightbox_spec\.rb # Lightbox user goes through the gallery with the keyboard\nexpected to find css "img\[src\*=\x27cat\.jpeg\x27\]" within .*tag="dialog"'

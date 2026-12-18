@@ -49,22 +49,15 @@ describe "real-apps check_baseline.rb" do
     refute_match(/undiagnosed/, out)
   end
 
-  it "accepts the reversed comment edit but flags a missing or unsaved comment" do
-    key = File.readlines(File.join(root, ".github/real-apps/baselines/advent.txt"), chomp: true)
-              .find { |entry| entry.include?("edits and deletes a comment") }
+  it "flags a return of Advent’s reversed comment edit as a regression" do
+    description = "Comments with comments user reacts to the answer with the thread open, edits and deletes a comment"
+    key = "./spec/system/comments_spec.rb # #{description}"
     expected = 'expected to find visible css ".content" with text "Read it twice (and loved it)"'
-    env = { "STRICT_CAUSES" => "1", "CHECK_FORMAT" => "json" }
-
     reversed = report.call([[key, %(#{expected} but there were no matches. Also found " (and loved it)Read it twice")]])
-    out, code = run.call(reversed, env, "advent")
-    assert_equal 0, code, out
-    assert_equal "advent-editor-caret", JSON.parse(out).fetch("attributions").fetch(key)
 
-    ["", ' Also found "Read it twice"'].each do |actual|
-      out, code = run.call(report.call([[key, expected + actual]]), env, "advent")
-      assert_equal 1, code, out
-      assert_equal [key], JSON.parse(out).fetch("unexplained")
-    end
+    out, code = run.call(reversed, { "CHECK_FORMAT" => "json" }, "advent")
+    assert_equal 1, code, out
+    assert_equal [key], JSON.parse(out).fetch("new")
   end
 
   it "lets an unrelated failure of a known example pass only outside strict mode" do

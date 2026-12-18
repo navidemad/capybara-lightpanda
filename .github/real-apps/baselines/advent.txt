@@ -1,3 +1,0 @@
-./spec/system/comments_spec.rb # Comments with comments user reacts to the answer with the thread open, edits and deletes a comment
-./spec/system/lightbox_spec.rb # Lightbox user goes through the gallery with the keyboard
-./spec/system/replies_spec.rb # Replies user can edit and delete an answer
