@@ -241,6 +241,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 end
 ```
 
+A helper written for Selenium keeps working unchanged:
+`page.driver.browser.manage.add_cookie(name: "session_id", value: ..., http_only: true)`
+sets a host-only cookie for the page you are on, so visit a page of the app first.
+
 ### Experimental browser features
 
 Gem-managed browsers enable CSS animation events, the Service Worker API,
@@ -466,8 +470,10 @@ errors through its own `handleError`) or a page `error` listener cancels with
 
 Selenium-shaped helpers that
 shared Rails suites copy around work too: `browser.logs.get(:browser)` returns
-`LogEntry` structs with Selenium severity strings, and
-`browser.execute_async_script` is accepted.
+`LogEntry` structs with Selenium severity strings,
+`browser.execute_async_script` is accepted, and `browser.manage` reads and
+writes the current document's cookies with `all_cookies`, `cookie_named`,
+`add_cookie`, `delete_cookie` and `delete_all_cookies`.
 
 ### Accessibility checks with axe-core-capybara
 
@@ -482,9 +488,10 @@ require "axe/dsl"
 By default, axe-core-capybara 4.14 uses WebDriver timeouts and a second
 window to combine frame results. Lightpanda supports one window. The
 integration sets `Axe::Configuration.instance.legacy_mode = true` so axe
-runs in the current document instead. This setting applies to the whole
-Ruby process. Run other drivers in a separate process if they need the
-default behavior, particularly for cross-origin frames.
+runs in the current document instead. Same-origin iframes are still
+checked; cross-origin iframes are skipped without a warning. This setting
+applies to the whole Ruby process. Run other drivers in a separate process
+if they need the default behavior, particularly for cross-origin frames.
 
 ### Raw CDP escape hatch
 

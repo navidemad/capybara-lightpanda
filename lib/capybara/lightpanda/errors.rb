@@ -49,6 +49,8 @@ module Capybara
     end
 
     class NoSuchCookieError < BrowserError; end
+    class InvalidCookieDomainError < BrowserError; end
+    class UnableToSetCookieError < BrowserError; end
     class DeadBrowserError < BrowserError; end
     class NodeNotFoundError < BrowserError; end
     class NoExecutionContextError < BrowserError; end
