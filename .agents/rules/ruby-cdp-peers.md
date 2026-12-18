@@ -4,7 +4,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-15; release v1.0.0 (2026-12-02, `53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since the release). 1.0 is 0.22 without its deprecated names (#760: `:extensions`/`add_extension`, `network.clear`, `browser.reset`; ours keeps all three for older suites), on Ruby ≥ 3.3 (as ours) and with the dependency floors our gemspec shares (`websocket-driver` ≥ 0.9.1, `concurrent-ruby` ≥ 1.3.7, for advisories published 2026-12-01). Open: #770 (docs wording only).
+https://github.com/rubycdp/ferrum — reviewed 2026-12-18. Release v1.0.0 (`53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since release). We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. Open PRs cover wording (#770), frame context ordering (#772) and motion sampling (#773).
 
 Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings after context reset (#753), `browser.rb#quit` tears down in `ensure` without `Browser.close` (#754), and default-context wait is bounded while frame calls fail immediately when the context is gone (#758). Handle release and stale-node mapping are covered below.
 
@@ -20,7 +20,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 - `ferrum/headers.rb` ↔ `request_headers.rb`: get/set/add/clear; `add(permanent: false)` keeps a Referer off subrequests and sends it with `Page.navigate` only, as Ferrum 0.20 does; 0.21 replaced it with `go_to(referrer:)`, and both work here. Session reset clears overrides. Ferrum 0.22 sends a header `User-Agent`/`Accept-Language` with requests only (`network.emulate` moves `navigator`); ours still reaches `navigator`, and the shared contract uses `emulate` for it.
 - Ferrum `Page#wait_for_reload` ↔ `browser/navigation.rb#wait_for_reload`: returns on a main-frame load, a same-document navigation or expiry, truthy either way.
 - `ferrum/contexts.rb#reset` ↔ `browser.rb#reset`, `driver.rb#reset!`: context disposal isolates sessions; Network#reset must forget the disposed domain's enabled state. Failed reset discards the browser.
-- `ferrum/utils/attempt.rb` ↔ `utils/attempt.rb`: bounded retry with the peer's 6 × 0.1 s defaults, which no caller uses: `browser.rb#with_default_context_wait` passes 3 tries with no sleep (it waits on executionContextCreated instead), `client/web_socket.rb#connect_with_retry` 10 × 0.1 s on a refused TCP connect.
+- `ferrum/utils/attempt.rb` ↔ `utils/attempt.rb`. Ferrum sets 6 × 0.1 s in frame/runtime. Our context wait uses 3 event-driven tries and our TCP connect retries a refusal up to 10 attempts, 0.1 s apart.
 - `ferrum/errors.rb` ↔ `errors.rb`: CDP error hierarchy, response/code/data and JavaScript stack formatting; compat-only classes remain valid rescue constants.
 - Ferrum callback dispatch ↔ `client/subscriber.rb#dispatch`: per-callback rescue prevents one handler from blocking others.
 - Ferrum #730 newline as Enter ↔ `keyboard.rb#char_definition`: a typed `"\n"` is the Enter key, so `send_keys("query\n")` runs Enter handlers and submits the form, as with chromedriver.
@@ -36,11 +36,16 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 - Ferrum cross-world error mapping ↔ `client.rb#handle_error`: stale argument handles map to NodeNotFoundError, allowing Capybara reload.
 - Ferrum #723 connect bounds ↔ `client/web_socket.rb#connect_with_retry`, `#connect`: the TCP connect shares `handshake_timeout` (an unreachable `ws_url` host no longer waits out the OS timeout), and a connect that fails before the reader starts closes its socket.
 - Ferrum #738/#740 ↔ `client/web_socket.rb#close`, `client.rb#close`, `browser.rb#quit`, `process.rb#stop`. Nested ensures release pending calls, stop the process and reset state even if interrupted during the SIGTERM grace.
-- Ferrum #739 receive-limit close reason ↔ `client/web_socket.rb` (`MAX_MESSAGE_SIZE`, `close_reason`, `dead_error`): the reader takes messages up to the same 100 MiB `process.rb#build_args` gives the browser, and a message over either side's cap raises DeadBrowserError naming it (our refusal from websocket-driver's `:error`, recorded before `mark_dead` wakes waiters; the browser's from its 1009 close frame), then and on every later call.
+- Ferrum #739 ↔ `client/web_socket.rb#dead_error`. Both ends cap messages at 100 MiB. Record the reader error or remote 1009 before waking waiters so later calls retain the close reason.
 - Ferrum #756 `init_scripts:`/`add_init_script` (Cuprite #404) ↔ `options.rb#init_scripts=`, `browser.rb#register_init_scripts`/`#add_init_script`: registered after the `_lightpanda` bundle on every page (reset included), `extensions:` accepted and run first, files read before the spawn; not evaluated into about:blank, as in Chrome.
+
+### Open motion proposal
+
+- [Ferrum #773](https://github.com/rubycdp/ferrum/pull/773) ↔ `node.rb#moving?` and `#wait_for_stop_moving`. Samples 10 ms apart can miss movement between frames. Our helpers have no internal click or hover callers. Verify with a moving Lightpanda fixture before adding frame waits.
 
 ### Transport constraints
 
+- [Ferrum #772](https://github.com/rubycdp/ferrum/pull/772) ↔ `browser.rb#subscribe_to_execution_context`. The newest default id replaces the old one per frame. A late destroy removes only the matching pair. Replaying create 1, create 2, isolated 3, destroy 1 retained 2.
 - `client.rb#next_command_id` locks ids; WebSocket text/close/parse share @driver_mutex. The handshake parse precedes the reader thread. This avoids the two races described by Ferrum #602.
 - JRuby audit (2026-10-26): script/audit_websocket.rb passed an idle reader plus 100 messages from four senders with pings on MRI 4.0.9/JRuby 10.1.2.0 + websocket-driver 0.8.1. Removing the reader-readiness guard hung past 15 s. Ferrum #680's merged writer queue is not a reason to remove that guard; this is a bounded probe, not universal JRuby safety.
 - `client.rb#command`'s `timeout` is one deadline for lock wait, write and response. A frame still queued behind `@driver_mutex` at the deadline raises TimeoutError and keeps the connection; a frame cut off mid-write raises DeadBrowserError and closes it (a partial frame can't be reused); a response that landed during the send is still returned. Close/pong frames keep the no-progress `options.timeout`.
@@ -48,7 +53,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ### Outstanding adoption candidates
 
-- **[medium]** `ferrum/network.rb#offline=` ↔ `network.rb`. From Lightpanda #5105 (13205), Network.emulateNetworkConditions can switch offline. Gate older builds including 1.0.9, test online events and reset, and keep throttling unsupported.
+- **[medium]** `ferrum/network.rb#offline=` ↔ `network.rb`. From Lightpanda #5105 (13205), Network.emulateNetworkConditions can switch offline. Gate at 13205 / 1.0.10, test online events and reset, and keep throttling unsupported.
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
 
 ### Diverged on purpose
@@ -65,14 +70,14 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ## Cuprite
 
-https://github.com/rubycdp/cuprite — reviewed 2026-12-15; release v1.0 (2026-12-02, `492f9864fe`), main `9e422a5ece` (documentation and docs CI only). Requires Ferrum ~> 1.0 and Ruby ≥ 3.3. Since 0.22: plain Ferrum `driver.browser`, `driver.current_page` (ours has none), restart of a dead browser in `reset!`; 1.0 only removes `url_blocklist=`/`url_allowlist=`/`raise_on_unhandled_modal=` from `driver.browser` (#406, driver-only now; ours has only the `raise_on_unhandled_modal:` option). The `Gemfile` pins the contract to Cuprite 1.0 / Ferrum 1.0.0 (38 runs green on Chrome and Lightpanda, 2026-12-03). No open PRs.
+https://github.com/rubycdp/cuprite — reviewed 2026-12-18. Release v1.0 (`492f9864fe`), main `9e422a5ece` (documentation and docs CI only). No open PRs. The Gemfile pins Cuprite 1.0 and the lockfile resolves Ferrum 1.0.0. Cuprite exposes a plain Ferrum browser and `driver.current_page`. URL lists and the unhandled-modal setter live on the driver (#406). Our driver accepts `raise_on_unhandled_modal:` at launch and lacks the URL lists and `current_page`.
 
 Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit testing (#360), `node.rb#fill_text_input` avoids refocusing after Enter submits (#382), and select values read `selectedOptions` across optgroups (#387).
 
 ### Adopted
 
 - `capybara/cuprite/driver.rb#send_keys` ↔ `driver.rb#send_keys`: target the active element; node send_keys focuses without clicking.
-- Peer invalid_element_errors/native_args ↔ `driver.rb`: unwrap Capybara nodes and retry only missing-node/context/obsolete-node errors on this JS path.
+- Peer `driver.rb#invalid_element_errors` ↔ `driver.rb`. Retry missing nodes, stale contexts, obsolete handles and `MouseEventFailed` (hover coordinates). `native_args` unwraps Capybara nodes.
 - Peer Node#[] ↔ `node.rb#PROPERTY_OR_ATTRIBUTE_JS`: resolve URL attributes and live boolean properties.
 - Peer all_text ↔ `node.rb#filter_text`: normalize controls, whitespace and NBSP for Capybara matching.
 - Peer shadow_root/parents ↔ `node.rb`, `browser/finder.rb#parents_of`: Node wrappers, excluding ownerDocument from ancestors.
@@ -81,11 +86,11 @@ Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit 
 - Peer trigger ↔ `node.rb#TRIGGER_JS`: constructor appropriate to mouse/focus/input; unknown custom names still dispatch a generic Event.
 - Peer invalid selector mapping ↔ `browser/finder.rb`: LIGHTPANDA_INVALID_SELECTOR marker wraps CSS parse errors, since Lightpanda may throw generic Error rather than DOMException.
 - Peer unhandled modal option ↔ `browser/modals.rb#check_unhandled_modal!`: accept and defer the error to the caller thread; LP pre-arm bookkeeping is single-shot.
-- Peer `page/modals.rb#find_modal` ↔ `browser/modals.rb#wait_for_modal_message`. A ConditionVariable wakes on arrival and retains unmatched dialogs for diagnostics. Disarm on timeout.
+- Peer `driver/window/modals.rb#find_modal` ↔ `browser/modals.rb#wait_for_modal_message`. A ConditionVariable wakes on arrival and retains unmatched dialogs for diagnostics. Disarm on timeout.
 - Peer node attachment check ↔ `node.rb#wrap_with_attached_guard`: fold isConnected into the operation's own callFunctionOn, avoiding a check/use race and extra round-trip.
 - Peer page extension setup ↔ `browser.rb#register_auto_scripts`: register for future documents AND evaluate into the initial blank page; the idempotency guard permits both.
 - Peer HTML5 drag script ↔ `node.rb#HTML5_DRAG_JS`: drop only when accepted, otherwise dragleave; never both. Keep the port's corrected rect/key variables. A source that isn't HTML5-draggable takes `node.rb#pointer_drag_to` (trusted CDP mouse input), like the peer's Chrome mouse path.
-- Peer registration and driver API ↔ `cuprite_driver.rb` (`Capybara::Lightpanda.register_cuprite_driver`): keeps the app's driver name, rejects before launch what Lightpanda can't honor (HTTP `url:`, non-`ws://` `ws_url`, headed mode, unknown options), and `visit` raises Ferrum's `StatusError` (ours without Ferrum) on a refused navigation. `network_traffic(:blocked)` raises rather than returning empty. Per-area boundaries: `CUPRITE_COMPATIBILITY.md`; shared examples: `test/compatibility/{cuprite,selenium}_contract.rb`.
+- Peer registration ↔ `cuprite_driver.rb`. Reject unsupported endpoints, headed mode and unknown options before launch. A refused visit raises StatusError and blocked-traffic queries raise explicitly. See `CUPRITE_COMPATIBILITY.md` and `test/compatibility/cuprite_contract.rb`.
 - Peer driver.rb#evaluate_async_script + Ferrum ScriptTimeoutError ↔ `driver.rb#evaluate_async_script`, `browser/runtime.rb#evaluate_async`: the Capybara session wait bounds the callback; a miss raises ScriptTimeoutError, transport and JavaScript errors keep their types.
 - Peer click modifiers ↔ `node.rb#mouse_event_options`: Shift/Control/Alt/Meta reach mouse handlers.
 - Peer `Node#set` Array guard (#389) ↔ `node.rb#set`: an Array for a field without `multiple` raises Selenium's ArgumentError instead of typing its inspect string; `multiple?` is read only for an Array.
@@ -96,7 +101,7 @@ Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit 
 ### Outstanding adoption candidates
 
 - **[tiny]** Peer javascripts/index.js#setValue native HTMLInputElement setter ↔ node.rb#SET_VALUE_JS: bypass framework value interception only when a real-app regression motivates it.
-- **[medium]** Cuprite `driver.rb` URL lists ↔ `options.rb` and `browser.rb`. Registration rejects both. Support mutually exclusive Regexp lists and an empty blocklist to unblock. Network.setBlockedURLs needs urlPatterns and explicit reset on versions before #5143 (13246). Allowlisting needs Fetch interception.
+- **[medium]** Cuprite `driver.rb` URL lists ↔ `options.rb` and `browser.rb`. Registration rejects both. Support mutually exclusive Regexp lists and an empty blocklist to unblock. Network.setBlockedURLs needs urlPatterns and explicit reset on versions before #5143 (13246). Allowlisting needs Fetch interception. Browser-wide Fetch from #5242 can pause popup requests too.
 
 ### Diverged on purpose
 
