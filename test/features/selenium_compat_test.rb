@@ -27,21 +27,6 @@ describe "Capybara::Lightpanda selenium compatibility" do
 
   after { session.reset_session! }
 
-  it "queues a click at an offset from the element center and hit-tests the destination" do
-    session.visit("/lightpanda/simple")
-    session.execute_script <<~JS
-      document.body.innerHTML = '<button style="position:fixed;left:100px;top:100px;width:40px;height:40px">Origin</button>';
-      window.clicks = [];
-      document.addEventListener("click", e => window.clicks.push([e.clientX, e.clientY, e.target.tagName]));
-    JS
-    actions = browser.action.move_to(session.find("button").native, -60, 10).click
-    assert_empty session.evaluate_script("window.clicks")
-    actions.perform
-    actions.perform
-    assert_equal [[60, 130]], session.evaluate_script("window.clicks.map(c => c.slice(0, 2))")
-    refute_equal "BUTTON", session.evaluate_script("window.clicks[0][2]")
-  end
-
   describe "Browser#logs" do
     before do
       session.visit("/lightpanda/console_logs")
@@ -118,6 +103,21 @@ describe "Capybara::Lightpanda selenium compatibility" do
 
       assert_equal({ "ok" => true, "tag" => "BODY" }, result)
     end
+  end
+
+  it "queues a click at an offset from the element center and hit-tests the destination" do
+    session.visit("/lightpanda/simple")
+    session.execute_script <<~JS
+      document.body.innerHTML = '<button style="position:fixed;left:100px;top:100px;width:40px;height:40px">Origin</button>';
+      window.clicks = [];
+      document.addEventListener("click", e => window.clicks.push([e.clientX, e.clientY, e.target.tagName]));
+    JS
+    actions = browser.action.move_to(session.find("button").native, -60, 10).click
+    assert_empty session.evaluate_script("window.clicks")
+    actions.perform
+    actions.perform
+    assert_equal [[60, 130]], session.evaluate_script("window.clicks.map(c => c.slice(0, 2))")
+    refute_equal "BUTTON", session.evaluate_script("window.clicks[0][2]")
   end
 
   describe "Browser#execute_cdp" do
