@@ -1455,7 +1455,7 @@ module Capybara
       # until upstream #3502 (build 9424).
       SELECT_OPTION_JS = <<~JS
         function() {
-          if (_lightpanda.isDisabled(this)) return;
+          if (this.selected || _lightpanda.isDisabled(this)) return;
           var sel = this.parentElement;
           while (sel && (sel.tagName || '').toUpperCase() !== 'SELECT') sel = sel.parentElement;
           if (!sel) {
@@ -1468,6 +1468,7 @@ module Capybara
           // Selects exactly this option — not the first one sharing its
           // value — and, in a single <select>, deselects the rest (upstream
           // #3375, guaranteed by the floor).
+          sel.focus();
           this.selected = true;
           sel.dispatchEvent(new Event('input', {bubbles: true}));
           sel.dispatchEvent(new Event('change', {bubbles: true}));
@@ -1482,6 +1483,8 @@ module Capybara
           var sel = this.parentElement;
           while (sel && (sel.tagName || '').toUpperCase() !== 'SELECT') sel = sel.parentElement;
           if (!sel || !sel.multiple) return 'not_multiple';
+          if (!this.selected) return;
+          sel.focus();
           this.selected = false;
           sel.dispatchEvent(new Event('input', {bubbles: true}));
           sel.dispatchEvent(new Event('change', {bubbles: true}));

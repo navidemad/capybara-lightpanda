@@ -139,6 +139,42 @@ describe "Capybara::Lightpanda pointer focus and typing" do
   end
 
   describe "select" do
+    it "focuses the select before input and change handlers run" do
+      session.execute_script <<~JS
+        const select = document.getElementById("dupes");
+        window.focusEvents = [];
+        for (const type of ["input", "change"]) {
+          select.addEventListener(type, () => window.focusEvents.push(document.activeElement.id));
+        }
+      JS
+      session.select("Second", from: "dupes")
+
+      assert_equal %w[dupes dupes], session.evaluate_script("window.focusEvents")
+    end
+
+    it "leaves the current field focused and skips autosave events when selection is unchanged" do
+      session.execute_script <<~JS
+        document.getElementById("first").focus();
+        const select = document.getElementById("dupes");
+        select.multiple = true;
+        select.selectedIndex = 0;
+        window.events = [];
+        for (const type of ["input", "change"]) {
+          select.addEventListener(type, () => window.events.push(type));
+        }
+      JS
+
+      session.select("First", from: "dupes")
+      session.unselect("Second", from: "dupes")
+
+      assert_equal "first", active_id
+      assert_empty session.evaluate_script("window.events")
+
+      session.unselect("First", from: "dupes")
+      assert_equal "dupes", active_id
+      assert_equal %w[input change], session.evaluate_script("window.events")
+    end
+
     it "does not select a disabled option" do
       session.find(:css, "#pets").find(:css, "option[value=dog]").select_option
 
