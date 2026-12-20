@@ -26,31 +26,48 @@ module Capybara
       module SeleniumCompat
         # Alchemy's picture overlay queues navigation keys for whichever
         # element has focus when the caller performs the actions.
-        class KeyboardActions
+        class Actions
           NAVIGATION_KEYS = { arrow_left: :left, arrow_right: :right, arrow_up: :up, arrow_down: :down,
                               left: :left, right: :right, up: :up, down: :down, enter: :numpad_enter,
                               tab: :tab, }.freeze
 
           def initialize(browser)
             @browser = browser
-            @keys = []
+            @actions = []
           end
 
           def send_keys(*keys)
-            @keys.concat(keys.flatten.map do |key|
+            mapped = keys.flatten.map do |key|
               NAVIGATION_KEYS.fetch(key) do
                 raise ::Capybara::NotSupportedByDriverError, "Keyboard actions support Tab, the arrow keys and Enter"
               end
-            end)
+            end
+            @actions << -> { @browser.keyboard.type(*mapped) } unless mapped.empty?
+            self
+          end
+
+          def move_to(element, right = nil, down = nil)
+            @actions << lambda do
+              unless element.driver.browser.equal?(@browser)
+                raise ArgumentError, "Pointer target belongs to another browser"
+              end
+
+              element.move_pointer_by_offset(right.to_i, down.to_i)
+            end
+            self
+          end
+
+          def click(element = nil)
+            move_to(element) if element
+            @actions << -> { @browser.mouse.down.up }
             self
           end
 
           def perform
-            unless @keys.empty?
-              @browser.keyboard.type(*@keys)
-              @keys.clear
-              @browser.wait_for_idle
-            end
+            return if @actions.empty?
+
+            @actions.shift(@actions.size).each(&:call)
+            @browser.wait_for_idle
             nil
           end
         end
@@ -60,7 +77,7 @@ module Capybara
         # pointer input: keys here go out in order and #perform waits for the
         # page either way.
         def action(async: false, devices: [], duration: 250) # rubocop:disable Lint/UnusedMethodArgument
-          KeyboardActions.new(self)
+          Actions.new(self)
         end
 
         # Selenium’s browser log includes console output and uncaught JavaScript errors.
