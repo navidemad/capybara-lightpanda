@@ -95,7 +95,8 @@ module Capybara
         @process&.release || @remote_release
       end
 
-      def initialize(options = {}, &cookie_jar)
+      def initialize(options = {}, driver = nil, &cookie_jar)
+        @driver = driver
         @options = Options.new(options)
         @headers = RequestHeaders.new(self)
         @cookies = cookie_jar&.call(self)
@@ -109,12 +110,7 @@ module Capybara
         @browser_context_id = nil
         @started = false
         @page_events_enabled = false
-        @modal_messages = []
-        @modal_messages_mutex = Mutex.new
-        @modal_arrived = ConditionVariable.new
-        @modal_handler_installed = false
-        @modal_armed = false
-        @unhandled_modal = nil
+        initialize_modals
         initialize_console_buffers
         @frame_stack = []
         @frame_contexts = Concurrent::Map.new
@@ -701,6 +697,15 @@ module Capybara
         response = page_command("Runtime.evaluate", expression: "document", contextId: context_id)
         raise_on_js_error!("cross_origin_frame_document", "document", response)
         response.dig("result", "objectId")
+      end
+
+      def initialize_modals
+        @modal_messages = []
+        @modal_messages_mutex = Mutex.new
+        @modal_arrived = ConditionVariable.new
+        @modal_handler_installed = false
+        @modal_armed = false
+        @unhandled_modal = nil
       end
 
       def initialize_console_buffers

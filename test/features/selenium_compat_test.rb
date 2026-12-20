@@ -214,3 +214,21 @@ describe "Capybara::Lightpanda selenium compatibility" do
     end
   end
 end
+
+describe "Selenium keyboard focus" do
+  let(:session) { TestSessions::Lightpanda }
+
+  after { session.reset_session! }
+
+  it "resolves the active element after Tab and sends input to it" do
+    session.visit("/lightpanda/simple")
+    session.execute_script('document.body.innerHTML = "<input id=first><input id=second>"')
+    browser = session.driver.browser
+    target = browser.switch_to
+    browser.action.send_keys(:tab).perform
+    assert_equal "first", target.active_element.attribute("id")
+    browser.action.send_keys(:tab).perform
+    target.active_element.send_keys("hello")
+    assert_equal "hello", session.find("#second").value
+  end
+end
