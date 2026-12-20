@@ -46,7 +46,13 @@ module Capybara
           end
 
           def move_to(element, right = nil, down = nil)
-            @actions << -> { element.move_pointer_by_offset(right.to_i, down.to_i) }
+            @actions << lambda do
+              unless element.driver.browser.equal?(@browser)
+                raise ArgumentError, "Pointer target belongs to another browser"
+              end
+
+              element.move_pointer_by_offset(right.to_i, down.to_i)
+            end
             self
           end
 

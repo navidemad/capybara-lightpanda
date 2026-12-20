@@ -120,6 +120,28 @@ describe "Capybara::Lightpanda selenium compatibility" do
     refute_equal "BUTTON", session.evaluate_script("window.clicks[0][2]")
   end
 
+  it "rejects a foreign pointer target before either session receives input" do
+    other = Capybara::Session.new(:lightpanda, TestApp)
+    [session, other].each do |page|
+      page.visit("/lightpanda/simple")
+      page.execute_script <<~JS
+        document.body.innerHTML = '<button style="position:fixed;left:100px;top:100px">Target</button>';
+        window.events = [];
+        for (const type of ["mousemove", "click"]) {
+          document.addEventListener(type, () => window.events.push(type));
+        }
+      JS
+    end
+    target = other.find("button").native
+
+    assert_raises(ArgumentError) { browser.action.click(target).perform }
+    assert_raises(ArgumentError) { browser.action.move_to(target).click.perform }
+    assert_empty session.evaluate_script("window.events")
+    assert_empty other.evaluate_script("window.events")
+  ensure
+    other&.driver&.quit
+  end
+
   describe "Browser#execute_cdp" do
     before { session.visit("/lightpanda/form_test") }
 
