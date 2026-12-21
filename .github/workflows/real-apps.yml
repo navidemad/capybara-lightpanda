@@ -559,6 +559,21 @@ jobs:
           done
           [ -n "$ok" ] || { echo "Could not provision Lightpanda binary after 3 attempts" >&2; exit 1; }
 
+      - name: Start the local HTML validator for Decidim
+        if: steps.guard.outputs.skip != 'true' && matrix.name == 'decidim'
+        shell: bash
+        run: |
+          docker run --detach --rm --name vnu --publish 127.0.0.1:8888:8888 \
+            ghcr.io/validator/validator@sha256:337fe2ca0a192bc888ab8c06da6780c70b8cc0fa759d8c41e8601b7de67e3cdb
+          trap 'docker logs vnu' ERR
+          # Wait for the checker to report a real markup error before running Decidim's matcher.
+          uri=http://127.0.0.1:8888/
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 \
+            --header 'Content-Type: text/html; charset=utf-8' \
+            --data '<!doctype html><html lang="en"><title>Probe</title><p><div></div></p>' "${uri}?out=json" \
+            | jq -e 'any(.messages[]; .type == "error")'
+          echo "VALIDATOR_HTML_URI=$uri" >> "$GITHUB_ENV"
+
       - name: Run spec
         if: steps.guard.outputs.skip != 'true' && github.job != 'limits'
         working-directory: target/${{ matrix.spec_dir }}
