@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0] - 2026-12-21
+
+### Added
+
+- Check a link or button’s computed accessible name with `element.native.accessible_name`. Each call reflects the current page.
+- Test keyboard navigation with `browser.action.send_keys(:tab).perform` and `browser.switch_to.active_element`.
+- Click at an offset from an element’s center with `browser.action.move_to(element.native, -60, 10).click.perform`. The click lands on the element at that point.
+
+### Fixed
+
+- Selecting or unselecting an option focuses the select before `input` and `change` handlers run. If the selection stays the same, focus stays put and neither event fires.
+
 ## [0.24.1] - 2026-12-18
 
 ### Added
