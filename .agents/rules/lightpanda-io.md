@@ -146,7 +146,7 @@ LP.configureCDP              LP.getContentSignal
 
 ## Behavior above the floor (13033)
 
-Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, shared suite green, skip audit 0/8). The [real-app run](https://github.com/navidemad/capybara-lightpanda/actions/runs/49549689297) had five Solidus failures, three Advent failures and one GoodJob failure. [Forem passed after #406](https://github.com/navidemad/capybara-lightpanda/actions/runs/49551258371).
+Release 1.0.9 is build 13186.
 
 - Per-session Network and Runtime events (#5035, 13035; #5076, 13085; see Multi-target CDP). Muted cross-origin script errors (#4730/#4788, 13112/13114; see Errors). An empty UA override clears it (#5074, 13068).
 - Pointer Capture API (#5093, 13148, closes #4568) directs pointer input to the capture target, enabling GoodJob chart drags. Both chart drag examples pass on the 1.0.9 pin.
@@ -156,9 +156,7 @@ Release 1.0.9 (13186). Validated 2026-12-15 on macOS arm64 (934 Minitest runs, s
 - With `--experimental-features computedstyle`, `getComputedStyle` resolves `font-size` and lengths (#5092/#5101, 13130/13144) and `background-image` (#5063, 13048). The cascade honors `@layer` (#5077, 13165) and innerText preserves `white-space: pre-line` newlines (#5096, 13174).
 - Page.getLayoutMetrics includes scroll offsets (#5120, 13169). Popups are separate pages (#5121, 13180) but do not yet announce their targets. The gem leaves experimental privatecache off.
 
-Release 1.0.10 (13365). On macOS arm64 (2026-12-18), all 931 Minitest cases and 1,439 active shared examples passed. The skip audit forced eight pending examples and none passed. Separately, lifting the feature filters yielded 26 passes out of 85 (windows 12/61, scroll 8/16, spatial 6/8).
-
-The [Linux stable matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354181538) passed 722 examples across 11 apps with 19 pending. All five Solidus and three Advent failures from [1.0.9](https://github.com/navidemad/capybara-lightpanda/actions/runs/49556084797) passed. Only GoodJob’s focus outline still failed.
+Release 1.0.10 is build 13365. In its [Linux stable matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354181538), only GoodJob’s focus outline failed (see #5198 below).
 
 - From #5128 (13198), media queries match light and report no preference for reduced motion and contrast. Builds 12702–13197 honor link media but match neither color scheme, so Solidus loses both admin stylesheets. Emulation.setEmulatedMedia remains a no-op.
 - From #4977 (13240), showModal() focuses the dialog’s autofocus field on RC1 and nightly 13395. This lets the Advent gallery handle arrow keys.
