@@ -31,7 +31,7 @@ bundle exec rake readme:readability    # after a README edit; fails above grade 
 bundle exec rubocop
 ```
 
-- Run `spec:shared:parallel` before merging a change to driver behavior. PR CI skips the shared specs and only runs them on `main` after the merge: a green PR broke `main` that way on 2026-09-06 and it stayed red for a month.
+- Run `spec:shared:parallel` before pushing a change to driver behavior. PR CI runs the shared specs too, but only after the `check` job, so a local run finds a regression sooner.
 - Run Minitest and single-worker RSpec one after the other in a checkout. Both clear `spec/tmp` before each example, so one can delete the other's download. Parallel workers have their own `spec/tmp_<index>`.
 - To run the suites on a specific browser, set `LIGHTPANDA_BIN=<path>`.
 - For a failure tied to a Linux loader, libc or distribution, use [the distro probe](script/distro-probe/README.md).

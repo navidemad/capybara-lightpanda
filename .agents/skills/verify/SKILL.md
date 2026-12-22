@@ -1,7 +1,7 @@
 ---
 name: verify
 description: >-
-  Check a change to the capybara-lightpanda driver by driving a real page through a Capybara session on a real Lightpanda binary, then run the suites that PR CI leaves out. Use after changing lib/ (Ruby or injected JavaScript), before committing, or when asked whether a fix really works.
+  Check a change to the capybara-lightpanda driver by driving a real page through a Capybara session on a real Lightpanda binary, then run the test suites. Use after changing lib/ (Ruby or injected JavaScript), before committing, or when asked whether a fix really works.
 ---
 
 # Verify a driver change
@@ -55,7 +55,7 @@ For a bug fix, run the same script on the code before the change too, and show b
 bundle exec rubocop
 bundle exec rake test:incremental
 bundle exec rake test:js                 # when javascripts/ changed
-bundle exec rake spec:shared:parallel    # PR CI does not run these
+bundle exec rake spec:shared:parallel    # Capybara shared specs
 ```
 
 Report the script's output and the run counts. Name anything you skipped.

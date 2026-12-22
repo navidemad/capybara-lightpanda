@@ -169,8 +169,9 @@ jobs:
         if: steps.published.outputs.published == 'true'
         run: bundle exec rake test
 
+  # Runs on pull requests too: when it only ran on main, a green PR broke main
+  # on 2026-09-06 and it stayed red for a month.
   capybara-specs:
-    if: github.event_name == 'push'
     needs: check
     runs-on: ubuntu-latest
     strategy:
