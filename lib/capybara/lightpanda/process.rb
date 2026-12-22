@@ -11,8 +11,8 @@ module Capybara
       # Seconds to wait for a graceful SIGTERM before escalating to SIGKILL in
       # `stop` / the GC finalizer. Lightpanda absorbs a *single* SIGTERM while a
       # CDP connection is still live (graceful shutdown blocks on the connection
-      # worker — see .claude/rules/lightpanda-io.md limitation #7B). The PRIMARY
-      # fix is gem-side: Browser closes the CDP WebSocket before SIGTERM at exit
+      # worker — see "Reset/teardown" in .agents/rules/lightpanda-io.md). The
+      # PRIMARY fix is gem-side: Browser closes the CDP WebSocket before SIGTERM at exit
       # (Browser.quit_all via at_exit), so SIGTERM lands after EOF and teardown is
       # instant. This escalation is the BACKSTOP for crash / GC-abandon paths the
       # at_exit can't reach — without it, a SIGTERM left to the finalizer (which
@@ -79,7 +79,7 @@ module Capybara
       # Browser#set_file_input_files, so the floor MUST include the #2654 build;
       # on builds 6625–6671 the file attaches but the form submits empty.
       # NOTE: the gem's teardown hang is the live-CDP-connection SIGTERM hang
-      # (limitation #7B) — telemetry-independent, present on 6353 AND on the #2509
+      # (see STOP_GRACE_SECONDS) — telemetry-independent, present on 6353 AND on the #2509
       # fix build, handled by the at_exit WS-close plus the SIGKILL backstop
       # above. It is NOT #2507 (telemetry curl-multi, fixed by #2509): the gem
       # disables telemetry, so it never creates the curl multi #2507 needs. Keep
@@ -599,7 +599,7 @@ module Capybara
         # since #3305 (build 8946).
         #   stylesheet — always on (PR #2487, build >= 6353) so linked CSS
         #     contributes to checkVisibility / getComputedStyle; see
-        #     .claude/rules/lightpanda-io.md limitation #5. The spelling
+        #     "Resources" in .agents/rules/lightpanda-io.md. The spelling
         #     `--load-resources stylesheet` is a fatal UnknownOption below 8946,
         #     which the floor clears.
         #   image — opt-in (upstream #3230, build >= 8834): images never feed

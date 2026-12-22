@@ -59,7 +59,7 @@ gem's upstream wishlist: `<one-line description>`.
    `zig build check` (project-wide type-check) and
    `zig build test` (full unit-test suite, no filter) to
    catch regressions in adjacent code. Cross-reference any failures against
-   the "Known-flaky-on-macOS tests" list in `SKILL.md` — only investigate
+   the "Known-flaky-on-macOS tests" list in `build-and-test.md` — only investigate
    failures NOT on that list.
 5. Toggle the fix off and confirm the targeted test **fails again** — this
    proves the test exercises the fix, not some unrelated path. Use the
@@ -225,7 +225,7 @@ GitHub's mermaid renderer is stricter than the playground; bugs that look fine i
 - **Quoted node labels with backslash escapes or HTML entities.** `A["selector with \"quotes\""]` and `A["uses &#92; backslash"]` both trip GitHub's parser with `Unable to render rich display — Parse error on line 2`. Use plain unquoted labels (`A[selector with backslash escape]`) and put the literal selector / characters in the prose or a code block above the diagram. Diagrams illustrate flow, not literal syntax — let the prose carry the exact bytes.
 - **Long labels with internal punctuation.** Even unquoted, parens/brackets/colons inside a label can confuse the parser. Keep labels to short noun phrases (`parser walks string`, `escape decoded`, `attribute matched`) and let the arrows + nearby prose explain the semantics.
 
-If the visual-verification snapshot at Step 7c / 8e shows the diagram source rendering as a `mermaid` code block instead of a graph, this is almost always the cause. Strip quotes/escapes from labels and re-publish.
+If the visual-verification snapshot at Step 7c / 8d shows the diagram source rendering as a `mermaid` code block instead of a graph, this is almost always the cause. Strip quotes/escapes from labels and re-publish.
 
 ---
 

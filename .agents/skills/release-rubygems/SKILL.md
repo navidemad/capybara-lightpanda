@@ -1,6 +1,7 @@
 ---
 name: release-rubygems
-description: Cut a new release of the capybara-lightpanda gem end-to-end — bump version.rb, prepend a CHANGELOG section drafted from commits since the last tag, run the same pre-flight as CI (rubocop + test:unit), commit the bump on a release branch, merge a release PR, tag the squash-merge SHA, push the tag (which publishes to RubyGems with no further approval), and surface the GitHub Actions URL. Use this skill whenever the user says "cut a release", "release the gem", "ship the gem", "ship 0.2.0" / any specific version, "bump and release", "tag a new version of capybara-lightpanda", "publish to rubygems", or otherwise signals they want to push a new version of capybara-lightpanda to RubyGems via the Trusted Publishing workflow. Do NOT use for: editing CHANGELOG.md outside a release flow, bumping VERSION without releasing, releases of any other gem (this skill is hardcoded to capybara-lightpanda and refuses to run elsewhere), or fixing a release that already failed mid-flight (handle that manually — the steps here are not idempotent past the tag push).
+description: >-
+  Cut a new release of the capybara-lightpanda gem: bump version.rb, draft the CHANGELOG section from the commits since the last tag, run the release pre-flight, merge a release PR, then push the version tag, which publishes to RubyGems with no further approval. Use when the user says "cut a release", "release the gem", "ship the gem", "ship 0.2.0" or any specific version, "bump and release", "tag a new version" or "publish to rubygems". Not for editing CHANGELOG.md outside a release, bumping VERSION without releasing, releasing another gem, or repairing a release that failed midway (the steps can't be repeated once the tag is pushed).
 ---
 
 # Release capybara-lightpanda
@@ -13,9 +14,9 @@ The skill is deliberately repo-specific. Releasing other gems works differently 
 
 Run all of these before touching anything. If any check fails, stop and tell the user what's wrong; do not proceed.
 
-1. **Right repo** — `pwd` must end in `capybara-lightpanda` AND `capybara-lightpanda.gemspec` must exist in the working directory. If not, refuse with: "This skill only releases capybara-lightpanda. cd into that repo and try again."
+1. **Right repo** — `capybara-lightpanda.gemspec` must exist in the working directory. A worktree of this repo is fine. If not, refuse with: "This skill only releases capybara-lightpanda. cd into that repo and try again."
 2. **Workflow exists** — `.github/workflows/release.yml` must exist. If missing, refuse: the trusted-publishing workflow is the whole point.
-3. **On main, clean tree** — `git rev-parse --abbrev-ref HEAD` is `main`, `git status --porcelain` is empty.
+3. **Clean tree** — `git status --porcelain` is empty. Work from a worktree created from `origin/main` when the primary checkout has to stay on `main`.
 4. **Up-to-date with origin** — `git fetch origin` then verify `git rev-list --count HEAD..origin/main` is 0 (no remote commits ahead) and `git rev-list --count origin/main..HEAD` is 0 (no unpushed commits — those would be released as part of the bump commit and surprise the user).
 5. **Tag doesn't already exist** — for the computed `vX.Y.Z`, `git rev-parse "vX.Y.Z" 2>/dev/null` must fail AND `git ls-remote --tags origin "refs/tags/vX.Y.Z"` must return empty. If either exists, refuse — don't reuse a version.
 

@@ -6,7 +6,7 @@ require_relative "../test_helper"
 # Lightpanda. Chaque exemple exerce le scénario qui crashait nativement ;
 # les bugs couverts ici (#1, #3, #4, #9, #10) sont désormais corrigés ou
 # rétractés upstream (le suivi des bugs encore ouverts vit dans
-# `.claude/rules/lightpanda-io.md` et l'upstream wishlist) —
+# `.agents/rules/lightpanda-io.md` et l'upstream wishlist) —
 # mais certains restent doublés par un workaround côté gem (`CLICK_JS` dans
 # `node.rb`).
 #
