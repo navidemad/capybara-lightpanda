@@ -6,7 +6,7 @@ Capybara driver for the Lightpanda headless browser, with its own CDP client (We
 
 ## Read before you change something
 
-Each rule file states the paths it covers. Claude Code loads one when it opens a matching file with its Read tool. In any other case (another agent, or a file opened with a shell command), read it yourself first.
+Each rule file states the paths it covers. Claude Code loads one when it opens a matching file with its Read tool. In any other case (another agent, a file opened with a shell command, or a worktree the session was not started in), read it yourself first.
 
 | Before working on | Read |
 | --- | --- |
