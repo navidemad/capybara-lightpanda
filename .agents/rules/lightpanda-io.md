@@ -1,3 +1,7 @@
+---
+paths: ["lib/capybara/lightpanda/**", "test/**", "spec/**", ".github/real-apps/causes.yml"]
+---
+
 # Lightpanda Browser Reference
 
 Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-18 at `ade493fe7` (13445). Published macOS arm64 nightly `ae107819d` (13427). Release 1.0.10 (`eced51f07`, 13365) shares RC1’s commit. The gem pins 1.0.10.

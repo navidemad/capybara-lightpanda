@@ -112,12 +112,6 @@ Run once per cluster. Substitute the slug.
 >   viewport left at 375px made four CSSOM mutations look like they forced a
 >   re-cascade; none of them did. Reset between iterations, and be suspicious of
 >   a probe where every variant "works".
-> - The GitNexus index goes stale and reports `0 callers` for symbols that have
->   them. Confirm with grep before treating an edit as low-risk.
-> - `capybara-specs` is gated on `github.event_name == 'push'` with
->   `on.push.branches: [main]`, so the Capybara battery never runs on a pull
->   request. A green PR does not mean the battery passed — run
->   `bundle exec rake spec:shared:parallel` locally before saying it did.
 
 ---
 

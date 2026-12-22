@@ -1,11 +1,12 @@
 ---
 name: sync-upstream
-description: Audit upstream repos that affect the capybara-lightpanda gem — the Lightpanda browser (lightpanda-io/browser), and the peer Ruby CDP gems Ferrum (rubycdp/ferrum) and Cuprite (rubycdp/cuprite). Use this skill whenever the user mentions syncing upstream, checking Lightpanda changes, auditing whether workarounds are still needed, preparing a gem release, verifying CDP methods exist upstream, investigating a specific CDP behavior (Page.loadEventFired, Network.clearBrowserCookies, XPathResult, modal handling), or asks what's new in Ferrum or Cuprite, what patterns we should adopt from them, whether a Ferrum error class or retry helper is worth mirroring, or whether Cuprite's driver does X better, or what is sitting unmerged in a peer gem's open PR queue. Also use when the user reports a BrowserError or CDP failure and wants to know if it's a Lightpanda limitation, when they want a pre-release peer-gem comparison, or when a shared Rails helper hits a Selenium-named method (browser.logs, execute_async_script, execute_cdp, switch_to) and the compat surface in selenium_compat.rb may have drifted. Do NOT use for implementing code changes, fixing the XPath polyfill JS, setting up CI, or refactoring driver methods — those are code tasks, not upstream investigations.
+description: >-
+  Audit the upstream repos that affect the capybara-lightpanda gem: the Lightpanda browser (lightpanda-io/browser) and the peer Ruby CDP gems Ferrum and Cuprite. Use to sync upstream, check what changed in Lightpanda, find workarounds or spec skips that are no longer needed, verify that a CDP method exists or how it behaves, decide whether a BrowserError or CDP failure is a Lightpanda limitation, compare with Ferrum or Cuprite (new releases, open PRs, patterns to adopt), or prepare a release. Also use when a shared Rails helper hits a Selenium-named method (browser.logs, execute_async_script, execute_cdp, switch_to) and selenium_compat.rb may have drifted. Reports and plans only. Not for implementing code changes, setting up CI or refactoring driver methods.
 ---
 
 # Sync Upstream
 
-Audit upstream repos for changes that affect `capybara-lightpanda`. This skill is **reconnaissance and planning**, not implementation. Three sync targets, two different categories of finding:
+Audit upstream repos for changes that affect `capybara-lightpanda`. This skill is **reconnaissance and planning**, not implementation. Three sync targets, plus Selenium on demand:
 
 | Target         | Repo                  | Role                     | Findings unlock                                                    |
 | -------------- | --------------------- | ------------------------ | ------------------------------------------------------------------ |
@@ -16,7 +17,7 @@ Audit upstream repos for changes that affect `capybara-lightpanda`. This skill i
 
 Lightpanda defines what's _possible_. Ferrum and Cuprite define what's _idiomatic_ for a Ruby gem doing the same job. Different questions, different rules-file destinations, but a shared workflow worth running together — especially before a release.
 
-Selenium is deliberately not in that set. It is not a peer — no CDP, no shared architecture — and it is checked for one narrow reason: `browser/selenium_compat.rb` answers four Selenium-named methods that shared Rails helpers call, and drift there breaks whole spec files. It is a **conformance** check, never an adoption one, and it is **excluded from "all three"/"sync upstream"**. Run it only on the triggers in `references/selenium.md`.
+Selenium is deliberately not in that set. It is not a peer — no CDP, no shared architecture — and it is checked for one narrow reason: `browser/selenium_compat.rb` answers Selenium-named methods that shared Rails helpers call, and drift there breaks whole spec files. It is a **conformance** check, never an adoption one, and it is **excluded from "all three"/"sync upstream"**. Run it only on the triggers in `references/selenium.md`.
 
 **Scan open PRs, not just merged commits.** For Ferrum and Cuprite this is mandatory every run and belongs *before* the commit scan. Both merge slowly — across the 2026-07-24 → 2026-07-25 window neither `main` moved at all, while their queues held 18 and 10 open PRs including a CDP thread-safety fix and an `Element#drop` implementation that contradicts one of our recorded divergences. A commits-only recon reports "nothing new" precisely when the queue holds the information. Per-target commands and grading rules live in each reference file.
 
@@ -74,7 +75,7 @@ Each target has a per-target reference with concrete recon commands, source-tree
 - `references/lightpanda.md` — CDP method existence checks, gh queries, lightpanda-io.md update rules
 - `references/ferrum.md` — open-PR scan, Ferrum source tree, file-by-file comparisons against our gem, what's Chrome-specific to skip
 - `references/cuprite.md` — open-PR scan, Cuprite driver/error/JS comparisons
-- `references/selenium.md` — the four-method compat surface, and when NOT to run it
+- `references/selenium.md` — the compat surface, and when NOT to run it
 
 Run target recons in parallel where possible (each `gh api` or WebFetch is independent).
 
@@ -163,7 +164,7 @@ Targets run: [Lightpanda / Ferrum / Cuprite / subset]
 (Omit only on targeted investigations.)
 - lightpanda-io.md: deleted N entries (issue #X closed, PR #Y embedded ref removed); compressed M entries from prose to one-liner.
 - ruby-cdp-peers.md: moved K entries from Outstanding to Adopted; compressed J entries.
-- Total token delta: roughly −N tokens from AGENTS.md context.
+- Total token delta: roughly −N tokens.
 
 ### Lightpanda
 **Broken**

@@ -1,3 +1,7 @@
+---
+paths: ["lib/capybara/lightpanda/**", "test/compatibility/**"]
+---
+
 # Ruby CDP Peer Gems
 
 Current design comparisons maintained by sync-upstream. Paths on the gem side are relative to `lib/capybara/lightpanda/`; peer paths are relative to `lib/`. Use symbol names rather than drifting line numbers.

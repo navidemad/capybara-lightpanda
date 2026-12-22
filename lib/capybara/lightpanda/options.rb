@@ -30,13 +30,12 @@ module Capybara
       DEFAULT_WINDOW_SIZE = [1920, 1080].freeze
 
       # window_size drives Emulation.setDeviceMetricsOverride via
-      # Browser#set_viewport on every create_page. This is a JS-visible
-      # viewport only — it sets window.innerWidth/innerHeight and the viewport
-      # that `matchMedia` / `@media` evaluate against, so responsive branches
-      # resolve at the size you ask for. It is NOT real layout: Lightpanda has
-      # no rendering engine, so getBoundingClientRect stays synthetic and
-      # nothing reflows. Sizing down will not make an off-viewport element
-      # report as obscured.
+      # Browser#set_viewport on every create_page. It sets
+      # window.innerWidth/innerHeight and the viewport that `matchMedia` /
+      # `@media` evaluate against, so responsive branches resolve at the size
+      # you ask for. Blocks also lay out at that width (verified 2026-12-22 on
+      # 1.0.8 and 1.0.10), but Lightpanda has no full layout engine, so
+      # geometry stays approximate.
       # headless is accepted so suites migrating from other drivers keep
       # working, but is inert —
       # headless is the only mode Lightpanda runs in.

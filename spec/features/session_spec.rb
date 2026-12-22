@@ -14,7 +14,7 @@ Capybara::SpecHelper.run_specs(
   "Lightpanda",
   # Capybara feature flags the driver doesn't support (yet), each with its
   # reason. Browser-level limits are detailed in
-  # `.claude/rules/lightpanda-io.md`.
+  # `.agents/rules/lightpanda-io.md`.
   #   :windows           — the driver serves a single window: one CDP target
   #                        per session (see Driver#open_new_window). This is
   #                        the gem's model, not a browser gap — `window.open`

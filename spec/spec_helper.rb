@@ -58,7 +58,7 @@ RSpec.configure do |config|
   config.filter_run_when_matching(:skip_audit) if audit_skips
 
   # Skip Capybara shared specs that depend on browser features Lightpanda doesn't
-  # implement. See `.claude/rules/lightpanda-io.md` for the per-feature rationale.
+  # implement. See `.agents/rules/lightpanda-io.md` for the per-feature rationale.
   # Keep this list narrow — every entry is a known browser-side gap, not a gem bug.
   config.define_derived_metadata do |metadata|
     description = metadata[:full_description]
@@ -66,7 +66,7 @@ RSpec.configure do |config|
 
     # Browser-level limitations whose Capybara shared spec isn't tagged with
     # a `requires:` flag we can pass through `capybara_skip`. Each entry maps
-    # to a documented Lightpanda CDP gap in `.claude/rules/lightpanda-io.md`.
+    # to a documented Lightpanda CDP gap in `.agents/rules/lightpanda-io.md`.
     browser_limitation_patterns = [
       # CLICK_JS never hit-tests, so a covered element is clicked anyway
       # rather than raising for Capybara to retry.

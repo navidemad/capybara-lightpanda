@@ -5,7 +5,7 @@ module Capybara
     class Browser
       # Navigation lifecycle: go_to / back / forward / refresh and the
       # Page.loadEventFired + readyState-polling machinery behind them
-      # (the polling fallback is load-bearing — see CLAUDE.md).
+      # (keep the polling fallback — see .agents/rules/driver-invariants.md).
       module Navigation
         # Navigation with readyState fallback.
         #
@@ -242,8 +242,8 @@ module Capybara
         end
 
         # Poll document.readyState as a fallback when Page.loadEventFired
-        # doesn't fire (CLAUDE.md rules call this out as load-bearing — do
-        # not remove). When starting_url is provided, the poll ignores
+        # doesn't fire (keep it — see .agents/rules/driver-invariants.md).
+        # When starting_url is provided, the poll ignores
         # readyState values from the old page (e.g. about:blank reports
         # "complete" while the new page is still loading in the background).
         def poll_ready_state(timeout, loaded_event: nil, starting_url: nil)

@@ -9,7 +9,7 @@ require_relative "../test_helper"
 # Page.navigateToHistoryEntry used to reload even a pushState entry, which
 # wiped SPA/Stimulus state and never fired `popstate`. Upstream #3903 (11113,
 # in the floor) fixed that, but Browser#back/#forward keep the in-page path
-# until a switch is validated (see CLAUDE.md).
+# until a switch is validated (see .agents/rules/driver-invariants.md).
 describe "Driver#go_back / #go_forward" do
   let(:session) { TestSessions::Lightpanda }
 
