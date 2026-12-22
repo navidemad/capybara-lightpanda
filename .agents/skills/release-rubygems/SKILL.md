@@ -32,7 +32,7 @@ Pre-release suffixes (`0.2.0.beta1`, `1.0.0.rc1`) are out of scope. If the user 
 
 ## Step 2 — Draft the CHANGELOG entry
 
-Find the last release tag with `git describe --tags --abbrev=0 --match 'v*'`. The 0.1.0 release is already in the file, so this skill always has a prior tag to diff against.
+Find the last release tag with `git describe --tags --abbrev=0 --match 'v*'`.
 
 Get the commits since that tag:
 
@@ -49,8 +49,6 @@ Group them into Keep-a-Changelog sections. Use these section names, in this orde
 - **Internal** — refactors, test infra, doc updates that don't affect users
 
 Use commit-message intent (and the diff if a message is ambiguous) to bin commits. Squash near-duplicates ("Apply review feedback", "Fix rubocop") into the entry they belong to or drop them if purely internal noise.
-
-Note: the existing 0.1.0 entry uses topical headings (Driver, CDP client, Cookies, etc.) because it's a first-release inventory. From 0.2.0 onward, use Keep-a-Changelog Added/Changed/Fixed — that's the more useful framing for incremental releases. Don't mimic 0.1.0's structure.
 
 **Write for the audience: Rails developers using the gem to test their apps.** They are NOT browser engineers. They want to know what changed _in their test suite_, not what happened in the engine. Apply these rules:
 
@@ -74,7 +72,7 @@ Once the user approves the changelog draft:
 3. Bump every other file that mirrors the version. Find them with:
 
    ```bash
-   grep -rn "version-bearing" --exclude-dir=.git --exclude-dir=public --exclude-dir=resources .
+   git grep -n "version-bearing" -- ":!.agents"   # tracked files only, so worktrees are skipped
    ```
 
    Each match is a sentinel comment placed directly **above** a line containing the literal old version string. For each match, replace the old version with the new on the next non-blank line. As of now the sentinels live in:
@@ -170,8 +168,9 @@ still on origin. Delete it with:
   git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z
 Fix the issue, recommit (on a new release branch — the original PR is already merged), and re-tag.
 
-Once the workflow is green, clean up the release branch:
-  git checkout main && git pull --ff-only && git branch -D release/vX.Y.Z && git push origin :release/vX.Y.Z
+Once the workflow is green, clean up the release branch from a checkout that is not on it
+(remove the release worktree first if there is one):
+  git branch -D release/vX.Y.Z && git push origin :release/vX.Y.Z
 ```
 
 Resolve `<owner>` from `git config --get remote.origin.url` (extract the github.com path). Don't hardcode it — the user might fork.
@@ -187,6 +186,6 @@ Resolve `<owner>` from `git config --get remote.origin.url` (extract the github.
 ## When something goes sideways
 
 - **Pre-flight fails locally** — abort, fix, retry. Nothing was committed.
-- **`gh pr create` or `gh pr merge` fails** — likely because CI required by branch protection hasn't run yet, or someone else merged in the meantime. Resolve via the PR UI (wait for checks, rebase the release branch via `git fetch origin && git rebase origin/main` + force-push the release branch, etc.) and retry the merge. Do NOT tag until the PR is actually merged into `origin/main`.
+- **`gh pr create` or `gh pr merge` fails** — likely because someone else merged in the meantime. Bring the release branch up to date with `git fetch origin && git merge origin/main`, push it, wait for the checks and retry the merge. Do NOT tag until the PR is actually merged into `origin/main`.
 - **Tag pushed but workflow fails before publish** — delete the tag locally and on origin (commands above), fix the issue, open a NEW release PR with the fix (the original release PR is already merged — do not try to amend it), and re-tag with the same version (you haven't burned the version because the gem wasn't pushed to rubygems.org yet).
 - **Gem pushed to rubygems.org but you regret it** — that version is permanent. Yank it from rubygems.org if it's actively harmful, otherwise just bump and release the next version with a fix. Trusted Publishing doesn't change this.

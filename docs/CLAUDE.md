@@ -16,7 +16,7 @@ bin/website        # repo root — runs `mise exec -- hugo server --disableFastR
 - `content/_index.md` — front matter only. The homepage has no markdown body: every section lives in `layouts/index.html`. The page has two chapters, Try (`#join-beta`) and Why (`#why`); the chapter index at the bottom of the file must list them in document order, because the scroll-spy assumes it.
 - `content/docs.md` — the documentation page, rendered at `/docs/` through `_default/single.html` and linked from `nav.html` (both the "Docs" link and the "Install" CTA, which targets `docs/#install`). It is the only place install/config/API reference lives — keep it in sync with `lib/`, and cross-check `#pinning` against `Process::MINIMUM_NIGHTLY_BUILD` / `MINIMUM_RELEASE` whenever the floor moves.
 - `layouts/home.llms.txt` — builds the topic index and a Markdown file for each level-two heading in `content/docs.md`. Keep explicit heading IDs stable so published topic URLs stay valid.
-- `layouts/index.html` — the entire homepage (hero, why, start, beta, footer, chapter index). All page-level JS lives inline at the bottom of this file. **One file** — that's intentional, not tech debt to clean up.
+- `layouts/index.html` — the entire homepage (hero, beta, why, footer, chapter index). All page-level JS lives inline at the bottom of this file. **One file** — that's intentional, not tech debt to clean up.
 - `layouts/partials/head.html` — meta + Google Fonts preconnect + SCSS pipeline (dart-sass → minify+fingerprint in prod).
 - `layouts/partials/nav.html` — top nav.
 - `layouts/_default/single.html` + `_markup/render-{heading,table}.html` — markdown rendering hooks (anchor links on headings, wrapped tables).
@@ -37,9 +37,7 @@ Each partial owns one section/component (hero, why, beta, endrail, etc.) — kee
 
 ## Inline JS in index.html
 
-The `<script>` block at the bottom of `layouts/index.html` is a series of self-contained IIFEs, each handling one concern (smooth-scroll, scroll reveals, scroll-spy, parallax, GitHub stars, magnetic CTA, stat count-up, copy-to-clipboard). They all bail early if the target element is missing or `prefers-reduced-motion` is set. Keep new effects in the same shape — one IIFE, one job, no shared globals.
-
-The chapter-wrapping IIFE is gone with the markdown body it wrapped (2026-11).
+The `<script>` block at the bottom of `layouts/index.html` is a series of self-contained IIFEs, each handling one concern (smooth-scroll, scroll reveals, scroll-spy, parallax, GitHub stars, magnetic CTA, stat count-up, copy-to-clipboard). They bail early when the target element is missing. Those that move content also respect `prefers-reduced-motion`. Keep new effects in the same shape — one IIFE, one job, no shared globals.
 
 ## Don't touch
 

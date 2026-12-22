@@ -1,7 +1,7 @@
 ---
 name: lightpanda-upstream-pr
 description: >-
-  Take one Lightpanda upstream contribution from the wishlist (references/upstream-wishlist.md, Section A bug or Section B missing method) to an open PR. Verifies the bug on the current nightly, fixes the Zig code in /Users/navid/code/upstream/browser with a Zig test, builds a reproducer that needs only Lightpanda and CDP, files the issue, then opens the PR that closes it. Also verifies an existing upstream branch and answers maintainer review. Use when the user says "fix A63 upstream", "tackle the next Lightpanda bug", "open a PR for the scrollIntoView bug", "implement B21 upstream", "file an issue and PR for the setTimezoneOverride gap", "branch X is done, verify it" or "address the maintainer review on PR 123" about lightpanda-io/browser. Not for gem-side code changes, nor for general upstream reconnaissance (use sync-upstream).
+  Take one Lightpanda upstream contribution from the wishlist (references/upstream-wishlist.md, Section A bug or Section B missing method) to an open PR. Verifies the bug on the current nightly, fixes the Zig code in /Users/navid/code/upstream/browser with a Zig test, builds a reproducer that needs only Lightpanda and CDP, files the issue, then opens the PR that closes it. Also verifies an existing upstream branch and answers maintainer review. Use when the user says "fix A65 upstream", "tackle the next Lightpanda bug", "open a PR for the ClipboardEvent bug", "implement B21 upstream", "file an issue and PR for the setTimezoneOverride gap", "branch X is done, verify it" or "address the maintainer review on PR 123" about lightpanda-io/browser. Not for gem-side code changes, nor for general upstream reconnaissance (use sync-upstream).
 ---
 
 # Lightpanda Upstream PR
@@ -12,10 +12,10 @@ Two repos are in play. Keep them straight:
 
 | Path                                    | Role                                    | What this skill edits                                                                                                       |
 | --------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `/Users/navid/code/personal/capybara-lightpanda` | The gem (Ruby). Source of the wishlist. | NOTHING — only reads `references/upstream-wishlist.md` (this skill's own reference) and gem workaround sources for context. |
+| `/Users/navid/code/personal/capybara-lightpanda` | The gem (Ruby). Source of the wishlist. | No gem code. Only `references/upstream-wishlist.md` and `.agents/rules/lightpanda-io.md`, when an entry changes or proves stale. |
 | `/Users/navid/code/upstream/browser`             | Lightpanda upstream (Zig).              | All edits land here. New branch, new commit, PR opened from here.                                                           |
 
-The gem stays untouched in this skill. Removing the gem-side workaround happens in a **separate** turn after the upstream PR merges — never speculatively delete a workaround in the same session as the fix.
+Gem code stays untouched in this skill. Removing the gem-side workaround happens in a **separate** turn after the upstream PR merges — never speculatively delete a workaround in the same session as the fix.
 
 ## Reference files (load when needed)
 
@@ -45,7 +45,7 @@ Hard rules:
 
 Source of truth: `references/upstream-wishlist.md`. Each entry has an ID (`A<n>` for Section A bugs, `B<n>` for Section B missing methods); the numbering has gaps, and struck-through entries are resolved.
 
-User typically names the item directly ("fix A63"). If they don't:
+User typically names the item directly ("fix A65"). If they don't:
 
 - Ask which one, OR
 - Suggest the next from the recommended order (Step 0a) and confirm.
@@ -75,7 +75,7 @@ Section A bugs > Section B missing methods, generally — bugs have clearer "wan
 
 ### Step 0c: Pivot policy when verification surfaces an adjacent bug
 
-The Step 1a probe sometimes retracts the original wishlist item AND incidentally exposes a real bug in a sibling code path. For example, A4 (`form.submit() doesn't navigate`) was retracted, while the same probe matrix revealed A20 (`formaction`/`formmethod`/`formenctype` on submit button ignored) — distinct bug, same `Frame.submitForm` function.
+The Step 1a probe sometimes retracts the original wishlist item AND incidentally exposes a real bug in a sibling code path. For example, the claim about `form.submit()` proves wrong, but the probe shows that the submit button's `formaction` is ignored in the same function.
 
 When this happens, decide between **pivot in-session** or **stop and let the user pick the next item**:
 
@@ -89,7 +89,7 @@ When this happens, decide between **pivot in-session** or **stop and let the use
 When you pivot:
 
 1. Add a new entry for the discovered bug to `references/upstream-wishlist.md` (mirror the format of existing items: Today / Want / Gem workaround / Drop-on-fix). Pick the next free `A##` or `B##` ID.
-2. Retract the original entry per the `A4`/`A5`/`A9` precedent (NOT A BUG with empirical evidence + git-blame citation).
+2. Retract the original entry: mark it NOT A BUG, with the empirical evidence and a git-blame citation.
 3. Restart the skill flow at Step 1c for the new item — Steps 0/0a/0b are already satisfied (you just selected it).
 4. Reuse the verification probe from Step 1a — usually it's already 80% of Step 6's reproducer.
 
@@ -108,16 +108,16 @@ git fetch origin && git log --oneline origin/main -10
 
 Four confirmation paths, in order of cheapness:
 
-0. **`lightpanda fetch --dump html` against a static page** — cheapest of all, and sufficient whenever the bug is pure JS-visible behavior (a getter, a constructor, a DOM API — no CDP events, navigation, or network involved). Write a page whose script runs the check and writes results into a `<pre id=out>`, serve it (`python3 -m http.server`), run `lightpanda fetch --dump html <url>` and grep the serialized DOM. **The trap (burned 2026-08-24): `fetch` prints NOTHING without `--dump html`** — exit 0, empty stdout, empty stderr — which reads exactly like "the probe page didn't run". The same page + a 3-line assertion script later becomes the Step 6 reproducer with zero CDP client for the maintainer to install (precedent: the A53 repro).
+0. **`lightpanda fetch --dump html` against a static page** — cheapest of all, and sufficient whenever the bug is pure JS-visible behavior (a getter, a constructor, a DOM API — no CDP events, navigation, or network involved). Write a page whose script runs the check and writes results into a `<pre id=out>`, serve it (`python3 -m http.server`), run `lightpanda fetch --dump html <url>` and grep the serialized DOM. **`fetch` prints nothing without `--dump html`** — exit 0, empty stdout, empty stderr — which reads exactly like "the probe page didn't run". The same page + a 3-line assertion script later becomes the Step 6 reproducer with zero CDP client for the maintainer to install.
 1. **Pure-CDP probe against the installed nightly** — the strongest signal and the right default for any DOM / event / navigation / form / cookie bug. Copy `references/probe-lib/cdp.js` into `/tmp/probe-<id>/`, write a 30-line `probe.js` that exercises the bug via `Page.navigate` + `Runtime.evaluate` + `Target.attachToTarget`, and run it against a `lightpanda serve` from the binary already on disk. Asserts the wishlist's claim with no gem code in the loop. **Do this even if you "know" the bug is real** — the 5 minutes saves the 30+ minutes of branch + tests + issue-draft work that gets thrown away when you discover the bug is already fixed.
 2. **Grep the relevant `.zig` file for the missing symbol** — only valid for _pure absence_ (e.g. a DOM interface that doesn't exist anywhere in `src/browser/webapi/`, or a CDP method missing from its domain's dispatch enum). Absence is the repro. Don't use this path for "method exists but misbehaves" — that needs a probe.
 3. **Build local debug binary + re-run probe** — only when the installed nightly is older than recent commits to the relevant `.zig` file AND the probe against nightly is ambiguous. `zig build` then `LIGHTPANDA_BIN=./zig-out/bin/lightpanda <re-run probe>`.
 
-**Cross-check intuition with `git blame`**: if the wishlist comment says "method X doesn't navigate" but `git blame src/<path>.zig` on the relevant function shows the navigation call has been in place for weeks/months, trust blame. The wishlist note is one author's empirical claim from a single timestamp; blame is what's actually in `main` right now. A4 cost an hour because the gem's `CLICK_JS` comment authoritatively claimed `form.submit()` doesn't navigate, but `git blame Frame.zig:3756-3768` showed the navigation logic had been there for a month — the gem author had misdiagnosed a symptom.
+**Cross-check intuition with `git blame`**: if the wishlist comment says "method X doesn't navigate" but `git blame src/<path>.zig` on the relevant function shows the navigation call has been in place for weeks/months, trust blame. The wishlist note is one author's empirical claim from a single timestamp; blame is what's actually in `main` right now.
 
 If the bug appears already fixed, **stop and tell the user**. Either:
 
-- The wishlist is stale → retract the entry per the `A4`/`A5` precedent (NOT A BUG with empirical evidence + git-blame citation in the wishlist + `lightpanda-io.md`) and recommend a follow-up gem cleanup PR if a workaround can now be deleted.
+- The wishlist is stale → retract the entry (NOT A BUG, with empirical evidence and a git-blame citation, in the wishlist and `lightpanda-io.md`) and recommend a follow-up gem cleanup PR if a workaround can now be deleted.
 - The fix is in `main` but not in the installed nightly → record it as `merged + waiting for nightly` in the wishlist; pick a different item.
 
 If verification surfaces an _adjacent_ real bug (the original is fixed but a sibling code path is broken), see Step 0c.
@@ -132,7 +132,7 @@ gh issue list --repo lightpanda-io/browser --search "<keyword>" --state all --li
 gh pr list --repo lightpanda-io/browser --search "<keyword>" --state all --limit 10
 ```
 
-Keywords to use per item: the CDP method or DOM API the entry names — e.g. `scrollIntoView` for A63, `setTimezoneOverride` for B21, `execCommand` for B23, `loadEventFired` for A10.
+Keywords to use per item: the CDP method or DOM API the entry names — e.g. `ClipboardEvent` for A65, `setTimezoneOverride` for B21, `execCommand` for B23, `loadEventFired` for A10.
 
 If a PR exists:
 
@@ -147,28 +147,26 @@ The wishlist says where the workaround lives, and `references/file-mapping.md` h
 
 **Read gem-side comments as one author's hypothesis, not as authoritative spec.** Comments like "Lightpanda's `form.submit()` does NOT navigate — it parses, validates, but never issues an HTTP request" describe what the gem author observed at a single point in time, often via a Capybara-level test that routes through several gem layers. The actual upstream behavior may differ — symptom misattribution is common when the bug surfaces through framework code. **Cross-check every load-bearing claim in a gem comment against `git blame` on the upstream production code.** If blame shows the relevant call has been in place for months, the comment is wrong (or stale, or referring to a different code path). Step 1a's pure-CDP probe is the tiebreaker.
 
-**Verify only the item you're fixing — don't take _adjacent_ wishlist items at face value.** The wishlist is updated by hand and entries drift between reviews; a neighbor item described as broken may have been silently fixed upstream. If the design of your reproducer or fix depends on a neighbor item's behavior (e.g., A6's reproducer happens to call `form.submit()`, and A4 claims `form.submit()` doesn't navigate), spend two minutes confirming the neighbor is still broken — empirically, via a tiny CDP probe — before designing around the wishlist's claim. Cheaper than over-engineering a workaround you didn't need.
+**Verify only the item you're fixing — don't take _adjacent_ wishlist items at face value.** The wishlist is updated by hand and entries drift between reviews; a neighbor item described as broken may have been silently fixed upstream. If the design of your reproducer or fix depends on a neighbor item's behavior, spend two minutes confirming the neighbor is still broken — empirically, via a tiny CDP probe — before designing around the wishlist's claim. Cheaper than over-engineering a workaround you didn't need.
 
 ## Step 2: Bootstrap branch in `/Users/navid/code/upstream/browser`
 
-Branch from an up-to-date `origin/main`, even if the clone was on `main` recently. Upstream moves fast, and a stale base misses fixes and conflicts on day one.
+Start each fix in its own worktree, created from an up-to-date `origin/main`. Upstream moves fast, so a stale base misses fixes and conflicts on day one, and the main clone keeps whatever a previous session left on it.
 
 ```bash
 cd /Users/navid/code/upstream/browser
-git status                                     # must be clean
-git checkout main                              # not whatever was checked out last
-git pull origin main                           # start from the current upstream
-git log --oneline -5                           # sanity-check the new HEAD
-git checkout -b fix-<item-id>-<slug>           # e.g. fix-a14-requestsubmit, fix-a1-clearbrowsercookies
+git fetch origin
+git worktree add -b fix-<item-id>-<slug> ../browser-<slug> origin/main
+cd ../browser-<slug>
 ```
 
-If the main clone is on a different open-PR branch (because a previous session left it there), prefer creating a worktree for the new fix — keeps the main clone's branch intact and matches the existing per-fix-worktree pattern. Use `git worktree add -b fix-<id>-<slug> ../browser-<slug> origin/main`; the worktree starts from a fresh `origin/main` automatically. Budget for the cold build: the worktree gets its own empty `.zig-cache`, so its first `zig build test` / `zig build` is a from-scratch compile (see `references/build-and-test.md` — run it in background, don't chain invocations).
+Run every later command of this skill from that worktree. Its `.zig-cache` starts empty, so the first `zig build test` or `zig build` compiles everything (see `references/build-and-test.md`: run it in background, don't chain invocations).
 
 **`git worktree list` only enumerates worktrees of the repo containing CWD.** Running it from `/Users/navid/code/personal/capybara-lightpanda` (the gem) returns the gem's worktrees, not the browser's. To see browser worktrees you must `cd /Users/navid/code/upstream/browser && git worktree list` (or any subdirectory of the browser repo). The same applies when answering a review.
 
-If `git status` is dirty (uncommitted work from a previous session, stray repro artifacts, etc.), stop and surface it to the user — do not stash, reset, or clean without permission. The user decides whether to keep, discard, or move that work.
+If you reuse an existing worktree and `git status` is dirty, stop and surface it to the user — do not stash, reset, or clean without permission. The user decides whether to keep, discard, or move that work.
 
-**Remote naming**: this clone uses two remotes — `origin = lightpanda-io/browser` (upstream, where `git pull` reads from) and a personal fork (e.g. `fork = navidemad/browser`, where pushes go). Run `git remote -v` to confirm. The pull above targets `origin`; **the push at Step 8a targets the fork** (`git push -u fork ...`) and `gh pr create` needs `--head <fork-owner>:<branch> --repo lightpanda-io/browser` since the source branch lives on the fork. If `git remote -v` shows only `origin` pointing at your fork, the convention collapses to plain `origin` — but verify before assuming.
+**Remote naming**: this clone uses two remotes — `origin = lightpanda-io/browser` (upstream, where `git fetch` reads from) and a personal fork (e.g. `fork = navidemad/browser`, where pushes go). Run `git remote -v` to confirm. The fetch above targets `origin`; **the push at Step 8a targets the fork** (`git push -u fork ...`) and `gh pr create` needs `--head <fork-owner>:<branch> --repo lightpanda-io/browser` since the source branch lives on the fork. If `git remote -v` shows only `origin` pointing at your fork, the convention collapses to plain `origin` — but verify before assuming.
 
 Before the first build, check the Zig toolchain and fetch the prebuilt V8 as described in `references/build-and-test.md`. The wrong Zig produces stdlib errors that look like real bugs.
 
@@ -193,7 +191,7 @@ Use the commands in `references/build-and-test.md`:
 - A new `test "..."` block exists in the appropriate `.zig` file covering the fix. Run `TEST_FILTER=<test name> zig build test` and confirm it passes.
 - Toggle the fix off and confirm the new test fails — this proves the test actually exercises the fix, not some unrelated path. Restore the fix afterwards. Two patterns by where the test lives:
   - **Test in the same `.zig` file as the fix** (common for CDP changes — both live in `src/server/cdp/domains/<domain>.zig`): **Use `Edit` to surgically revert just the production lines, NOT `git stash`**. A `git stash` sweeps the test out alongside the fix and the toggle re-run reports `0 of 0 tests passed` instead of a real failure. The reliable pattern is: `Edit` the fix call site to its pre-fix shape (e.g. delete the `.method/.body/.header` fields, hardcode `.method = .GET`), run, observe failure, `Edit` it back. If you do reach for `git stash`, stage the test first (`git add <test-file>`) so `--keep-index` actually retains it.
-  - **Test is an HTML fixture under `src/browser/tests/<dir>/`** (common for `htmlRunner` directories like `tests/element/`, `tests/document/`): the production code and the fixture live in different paths, so use `git checkout main -- <production-file>` to surgically revert just the production code. The fixture stays untouched and the same `TEST_FILTER='<runner>#<fixture>.html'` re-run reports a real fail (e.g. for the B7 fix: `git checkout main -- src/browser/webapi/selector/Parser.zig`, then `TEST_FILTER='WebApi: Element#attribute_value_escapes.html' zig build test`). Restore with `git checkout HEAD -- <production-file>` ONLY IF the branch has at least one commit on it. **If you haven't committed the fix yet, HEAD points at the same SHA as `main` and the restore is a silent no-op** — your edited Input.zig is gone and the next run validates the wrong-and-restored production code with no warning. Two ways to avoid the trap: (a) commit the fix first, then toggle, then `git checkout HEAD --` actually restores; or (b) `cp <production-file> /tmp/<file>.fix` before the `git checkout main --`, then `cp /tmp/<file>.fix <production-file>` to restore. Either way, sanity-check after the restore by grepping for a unique token from your fix (e.g. `grep -c snapToStep src/<path>` should be ≥1).
+  - **Test is an HTML fixture under `src/browser/tests/<dir>/`** (common for `htmlRunner` directories like `tests/element/`, `tests/document/`): the production code and the fixture live in different paths, so use `git checkout $(git merge-base origin/main HEAD) -- <production-file>` to surgically revert just the production code. The fixture stays untouched and the same `TEST_FILTER='<runner>#<fixture>.html'` re-run reports a real fail (e.g. for the B7 fix: `git checkout $(git merge-base origin/main HEAD) -- src/browser/webapi/selector/Parser.zig`, then `TEST_FILTER='WebApi: Element#attribute_value_escapes.html' zig build test`). Restore with `git checkout HEAD -- <production-file>` ONLY IF the branch has at least one commit on it. **If you haven't committed the fix yet, HEAD is still the base commit and the restore is a silent no-op** — your edited Input.zig is gone and the next run validates the wrong-and-restored production code with no warning. Two ways to avoid the trap: (a) commit the fix first, then toggle, then `git checkout HEAD --` actually restores; or (b) `cp <production-file> /tmp/<file>.fix` before the `git checkout main --`, then `cp /tmp/<file>.fix <production-file>` to restore. Either way, sanity-check after the restore by grepping for a unique token from your fix (e.g. `grep -c snapToStep src/<path>` should be ≥1).
   - **Verify the test actually ran the new fixture, not nothing.** Both `WebApi: Element` and `WebApi: HTML.Input` are valid test names but each owns _different_ fixtures via separate `htmlRunner(...)` calls — `tests/element/*.html` (top-level) vs. `tests/element/html/*.html` (subdirectory, registered explicitly per file). A wrong `TEST_FILTER` matches the test name but skips your fixture entirely; both pre- and post-fix runs print `1 of 1 test passed` and look fine, hiding the bug. Two tells: (1) the timing — a fixture-less run finishes in ~0.1ms; a real fixture run shows tens of ms (e.g. `9.46ms`). (2) The output should print `- src/browser/tests/.../<your-fixture>.html` under the test name. If it doesn't, the filter missed; `grep htmlRunner src/browser/webapi/<area>/<File>.zig` to find which test name owns your fixture.
 - `zig build test` (full suite, no filter) passes — catches regressions in adjacent code.
 - The reproducer from Step 6 has been confirmed to exit 1 (bug observed) against the current nightly binary already on disk. Recommended: build a local debug binary with `zig build` and re-run the reproducer against `./zig-out/bin/lightpanda` to confirm exit 0 (bug fixed end-to-end). This is the strongest pre-push signal — it validates the unit test, the binary, and the reproducer together. (The local debug build needs ~5 GB free in `.zig-cache`; if `df -h .` shows less, skip it — the unit test + pre-fix reproducer + CI cover the same ground, and a `NoSpaceLeft` error here only burns time. Don't auto-clean caches without asking the user.)
@@ -298,7 +296,7 @@ Push the branch and open the PR. The PR body needs a literal `Closes #<issue-num
 Stage the PR body the same way as the issue body — use the `Write` tool to put it at `/tmp/<id>-pr-body.md`, then pass `--body-file`. Heredoc invocations get tripped by local hooks; `--body-file` survives them and makes re-publish a single command.
 
 ```bash
-cd /Users/navid/code/upstream/browser
+cd /Users/navid/code/upstream/browser-<slug>       # the worktree from Step 2
 git status                                     # confirm only intended files (no repro/, no editor config)
 git diff --stat                                # confirm reasonable surface
 git add <specific files>                       # not `git add -A`: the repro dir is local-only

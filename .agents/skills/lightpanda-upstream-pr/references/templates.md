@@ -70,7 +70,7 @@ gem's upstream wishlist: `<one-line description>`.
      don't `git stash` (sweeps the new test out alongside the fix and the
      re-run reports `0 of 0 tests passed`).
    - **Test is an HTML fixture under `src/browser/tests/<dir>/`** (common
-     for `htmlRunner` directories): `git checkout main -- <production-file>`,
+     for `htmlRunner` directories): `git checkout $(git merge-base origin/main HEAD) -- <production-file>`,
      then restore via `git checkout HEAD -- <production-file>` AFTER
      committing the fix (HEAD == main pre-commit means the restore is a
      silent no-op that loses your fix).

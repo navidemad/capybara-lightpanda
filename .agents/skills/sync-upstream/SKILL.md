@@ -19,7 +19,7 @@ Lightpanda defines what's _possible_. Ferrum and Cuprite define what's _idiomati
 
 Selenium is deliberately not in that set. It is not a peer — no CDP, no shared architecture — and it is checked for one narrow reason: `browser/selenium_compat.rb` answers Selenium-named methods that shared Rails helpers call, and drift there breaks whole spec files. It is a **conformance** check, never an adoption one, and it is **excluded from "all three"/"sync upstream"**. Run it only on the triggers in `references/selenium.md`.
 
-**Scan open PRs, not just merged commits.** For Ferrum and Cuprite this is mandatory every run and belongs *before* the commit scan. Both merge slowly — across the 2026-07-24 → 2026-07-25 window neither `main` moved at all, while their queues held 18 and 10 open PRs including a CDP thread-safety fix and an `Element#drop` implementation that contradicts one of our recorded divergences. A commits-only recon reports "nothing new" precisely when the queue holds the information. Per-target commands and grading rules live in each reference file.
+**Scan open PRs, not just merged commits.** For Ferrum and Cuprite this is mandatory every run and belongs *before* the commit scan. Both merge slowly, so `main` can stand still while the queue holds a fix we need or a design that contradicts one of our recorded divergences. A commits-only recon reports "nothing new" precisely when the queue holds the information. Per-target commands and grading rules live in each reference file.
 
 ## Step 0: Pick targets
 
@@ -36,7 +36,7 @@ Tell the user which targets you've picked and why before starting recon. They ca
 
 ## Step 1: Gather current state
 
-**Work from `origin/main`, not the primary checkout.** This skill, its references and both rules files are loaded from the primary checkout, which stays on `main` but is only updated when the user asks. Verified 2026-11-23: it sat 15 commits behind `origin/main`, so the loaded `SKILL.md` still named deleted files and the rules files in context missed a merged sync. Before anything else:
+**Work from `origin/main`, not the primary checkout.** This skill, its references and both rules files are loaded from the primary checkout, which stays on `main` but is only updated when the user asks, so what you loaded may be stale. Before anything else:
 
 ```bash
 git fetch -q origin
@@ -66,7 +66,7 @@ Then read the gem source surfaces relevant to the targets you picked:
 
 - Lightpanda → `lib/capybara/lightpanda/browser.rb` (lifecycle, frames via `Browser#frame_stack`) and its modules under `browser/`, `node.rb`, `cookies.rb` (workarounds depend on browser quirks)
 - Ferrum → `lib/capybara/lightpanda/node.rb`, `browser.rb` + `browser/runtime.rb`, `cookies.rb`, `errors.rb`, `utils/{event,attempt}.rb`, `client.rb` + `client/` (the surfaces where Ferrum's design directly competes with ours)
-- Cuprite → `lib/capybara/lightpanda/driver.rb`, `javascripts/{attach,banner,predicates,turbo}.js` linked by `auto_scripts.rb` (driver-layer error mapping + JS bundle)
+- Cuprite → `lib/capybara/lightpanda/driver.rb`, `javascripts/{attach,banner,navigation,predicates,turbo}.js` linked by `auto_scripts.rb` (driver-layer error mapping + JS bundle)
 
 ## Step 2: Per target, follow its reference file
 
@@ -79,7 +79,7 @@ Each target has a per-target reference with concrete recon commands, source-tree
 
 Run target recons in parallel where possible (each `gh api` or WebFetch is independent).
 
-**A closed, unmerged PR is not proof of rejected work** — on any target. Verified 2026-07-25: our own lightpanda PR #3051 reported `CLOSED` with no merge, while the identical commit had landed under a maintainer's own PR number days later. Before recording "upstream rejected this", confirm against the tree (`git log --oneline -- <path>`), not against PR state alone.
+**A closed, unmerged PR is not proof of rejected work** — on any target: a maintainer can land the same commit under their own PR. Before recording "upstream rejected this", confirm against the tree (`git log --oneline -- <path>`), not against PR state alone.
 
 ## Step 3: Categorize findings
 
@@ -143,7 +143,7 @@ Both rules files are **current-state references, not changelogs**. Edit affected
 
 Commit the rules edits in the Step 1 worktree and open a docs-only PR; record its number in the state file's baseline line (Step 8).
 
-**Merge order with follow-up fixes.** A sync PR that adds an Outstanding entry and a fix PR that moves the same entry to Adopted conflict, and an automatic resolver can resurrect the deleted line: mergiraf did on 2026-11-24, and the 2026-11-25 sync PR plus two fix PRs all touched `ruby-cdp-peers.md`. When the user asks to implement a candidate in the same session, either merge the sync PR first and branch the fix from the new `origin/main`, or stack the fix on the sync branch. After any `git merge origin/main` into a branch that touches the rules files, grep them for entries that are both Outstanding and Adopted before pushing.
+**Merge order with follow-up fixes.** A sync PR that adds an Outstanding entry and a fix PR that moves the same entry to Adopted conflict, and an automatic resolver such as mergiraf can resurrect the deleted line. When the user asks to implement a candidate in the same session, either merge the sync PR first and branch the fix from the new `origin/main`, or stack the fix on the sync branch. After any `git merge origin/main` into a branch that touches the rules files, grep them for entries that are both Outstanding and Adopted before pushing.
 
 ## Step 6: Generate report
 
