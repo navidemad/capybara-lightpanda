@@ -8,7 +8,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-18. Release v1.0.0 (`53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since release). We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. Open PRs cover wording (#770), frame context ordering (#772) and motion sampling (#773).
+https://github.com/rubycdp/ferrum — reviewed 2026-12-18. Release v1.0.0 (`53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since release). We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. One open PR covers motion sampling (#773).
 
 Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings after context reset (#753), `browser.rb#quit` tears down in `ensure` without `Browser.close` (#754), and default-context wait is bounded while frame calls fail immediately when the context is gone (#758). Handle release and stale-node mapping are covered below.
 

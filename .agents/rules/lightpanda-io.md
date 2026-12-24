@@ -61,7 +61,7 @@ DOM.querySelector            DOM.querySelectorAll (finds go through JS in Runtim
 Page.stopLoading (stub)    Page.close
 Page.printToPDF (fake PDF)
 DOM.getDocument              DOM.resolveNode
-DOM.getBoxModel (real getBoundingClientRect geometry; Chrome's error under display:none from #4684, 12280)
+DOM.getBoxModel (getBoundingClientRect geometry; errors under display:none, as Chrome does)
 DOM.scrollIntoViewIfNeeded
 DOM.performSearch            DOM.getSearchResults        DOM.discardSearchResults
 DOM.requestChildNodes
@@ -78,7 +78,7 @@ DOMStorage.getDOMStorageItems / setDOMStorageItem / removeDOMStorageItem / clear
   (#5133, 13233, requires a matching frame, no change events)
 LP.getMarkdown               LP.configureLoading {beacon}, {media} (#5004, 12952)
 DOM.getNodeForLocation (#5115, 13167, in 1.0.9)          Page.disable
-LP.dump {format, withFrames} (withFrames #4657, 12166: html only, inlines each iframe's document, nested ones too)
+LP.dump {format, withFrames} (withFrames: html only, inlines nested iframe documents)
 Network.getResponseBody      Network.setCacheDisabled     Network.canClearBrowserCache
 Network.requestServedFromCache (event)                    Network.getRequestPostData
 Runtime.addBinding           Runtime.runIfWaitingForDebugger (stub)
@@ -148,8 +148,7 @@ LP.configureCDP              LP.getContentSignal
 
 Release 1.0.9 is build 13186.
 
-- Per-session Network and Runtime events (#5035, 13035; #5076, 13085; see Multi-target CDP). Muted cross-origin script errors (#4730/#4788, 13112/13114; see Errors). An empty UA override clears it (#5074, 13068).
-- Pointer Capture API (#5093, 13148, closes #4568) directs pointer input to the capture target, enabling GoodJob chart drags. Both chart drag examples pass on the 1.0.9 pin.
+- Pointer Capture API (#5093, 13148, closes #4568) directs pointer input to the capture target, which GoodJob's chart drags need.
 - Shadow trees match only their own stylesheets, with `:host` (#5066, 13072; #5090, 13124), and `adoptedStyleSheets` apply (#5086, 13120): visibility inside web components follows their own CSS. `innerHTML` inserting `<style>`/`<link>` now applies and loads them (#5060, 13044).
 - `<noscript>` and closed `<details>` content stay hidden under an author `display` (#5094, 13155); `content-visibility: hidden` and `hidden="until-found"` hide content from checkVisibility/innerText (#5097, 13136). Matches Chrome; `has_text?` can stop matching text a stale page showed.
 - A timer-queued navigation holds `LP.waitUntil settled` (#5091, 13128). `rejectionhandled` carries the reason (#5080, 13079). `performance.mark`/`measure` exist (#5095, 13134). `select.item()`/`namedItem()`/`select[i]` (#5079, 13077).
@@ -159,13 +158,13 @@ Release 1.0.9 is build 13186.
 Release 1.0.10 is build 13365. In its [Linux stable matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354181538), only GoodJob’s focus outline failed (see #5198 below).
 
 - From #5128 (13198), media queries match light and report no preference for reduced motion and contrast. Builds 12702–13197 honor link media but match neither color scheme, so Solidus loses both admin stylesheets. Emulation.setEmulatedMedia remains a no-op.
-- From #4977 (13240), showModal() focuses the dialog’s autofocus field on RC1 and nightly 13395. This lets the Advent gallery handle arrow keys.
+- From #4977 (13240), showModal() focuses the dialog’s autofocus field, which the Advent gallery needs for arrow keys.
 - In contenteditable, Home/End reach hard line boundaries from #4978 (13334). Ctrl+Home/End reach the host boundaries on Linux and Windows only. The Advent comment and reply editors depend on Ctrl+End.
-- Rule subjects can use `:focus-within` from #5184 (13339) and `:focus`/`:target` from #5217 (13372). The parent’s outline longhand after focusing its child worked on RC1 and nightly 13395. Only 13395 applied the input’s `:focus` color and replaced the field value via the CDP selectAll command.
+- Rule subjects can use `:focus-within` from #5184 (13339) and `:focus`/`:target` from #5217 (13372).
 - Pending XHR and FileReader keep their JS properties across GC from #5208 (13363).
-- Network.emulateNetworkConditions switched navigator.onLine to false on 13271 and reset restored it. 1.0.9 rejects offline mode. Download filenames from URLs and Content-Disposition are percent-decoded from #5141 (13211).
+- Download filenames from URLs and Content-Disposition are percent-decoded from #5141 (13211).
 - From #5151 (13263), discovery reports popup targets with openerId and openerFrameId. Auto-attach can attach them. This does not add window switching to Driver.
-- With a focused child, `outline: 3px solid red` on a :focus-within parent computed to outlineStyle `none` on stable and `solid` on nightly 13427 (#5198, 13422). Check GoodJob sizing separately. The [Linux nightly run](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354186224) passed the outline check and measured 32px against a 38px minimum at performance_spec.rb:278.
+- The `outline` shorthand resolves its longhands from #5198 (13422). GoodJob’s range-control example then stops at a 32px label height instead (#5290).
 - Element geometry can shift with shrink-to-fit wrapping (#5222, 13377), block flow through display:contents (#5226, 13379), loaded image dimensions (#5132, 13391) and clipped aspect-ratio boxes (#5240, 13399). #5244 changes hit order for overlapping boxes and horizontal scrollIntoView. #5246 changes flex row alignment.
 - Window methods such as setTimeout use the owning frame’s realm from #5223 (13397). #5243 extends frame ownership to fetch, matchMedia and open. Keep CDP handle scoping separate.
 
