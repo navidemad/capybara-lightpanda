@@ -8,7 +8,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-18. Release v1.0.0 (`53a8d7e25a`), main `8c1a104c49` (documentation and docs CI only since release). We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. Open PRs cover wording (#770), frame context ordering (#772) and motion sampling (#773).
+https://github.com/rubycdp/ferrum — reviewed 2026-12-24. Release v1.0.0 (`53a8d7e25a`), main `87c767131a`. Neither unreleased fix applies here: #775 stops same-document navigations from resetting node ids, and our handles are objectId-only; #774 restores frames when attaching to a loaded popup, and we never attach to one. We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. One open PR covers motion sampling (#773).
 
 Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings after context reset (#753), `browser.rb#quit` tears down in `ensure` without `Browser.close` (#754), and default-context wait is bounded while frame calls fail immediately when the context is gone (#758). Handle release and stale-node mapping are covered below.
 
@@ -43,13 +43,10 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 - Ferrum #739 ↔ `client/web_socket.rb#dead_error`. Both ends cap messages at 100 MiB. Record the reader error or remote 1009 before waking waiters so later calls retain the close reason.
 - Ferrum #756 `init_scripts:`/`add_init_script` (Cuprite #404) ↔ `options.rb#init_scripts=`, `browser.rb#register_init_scripts`/`#add_init_script`: registered after the `_lightpanda` bundle on every page (reset included), `extensions:` accepted and run first, files read before the spawn; not evaluated into about:blank, as in Chrome.
 
-### Open motion proposal
-
-- [Ferrum #773](https://github.com/rubycdp/ferrum/pull/773) ↔ `node.rb#moving?` and `#wait_for_stop_moving`. Samples 10 ms apart can miss movement between frames. Our helpers have no internal click or hover callers. On 1.0.8, 1.0.9, 1.0.10 and nightly 13427 the wait reached the last of eight requestAnimationFrame moves in all five trials per binary (macOS arm64, 2026-12-18). Keep polling unless a failure reproduces.
-
 ### Transport constraints
 
-- [Ferrum #772](https://github.com/rubycdp/ferrum/pull/772) ↔ `browser.rb#subscribe_to_execution_context`. The newest default id replaces the old one per frame. A late destroy removes only the matching pair. Replaying create 1, create 2, isolated 3, destroy 1 retained 2.
+- Ferrum [#776](https://github.com/rubycdp/ferrum/issues/776) (open) ↔ `client/subscriber.rb`: a callback that waits for a reply while setting up a worker stalls every later event and leaves a stale context. We never auto-attach workers.
+- `browser.rb#subscribe_to_execution_context`: the newest default id replaces the old one per frame. A late destroy removes only the matching pair. Replaying create 1, create 2, isolated 3, destroy 1 retained 2.
 - `client.rb#next_command_id` locks ids; WebSocket text/close/parse share @driver_mutex. The handshake parse precedes the reader thread. This avoids the two races described by Ferrum #602.
 - JRuby audit (2026-10-26): script/audit_websocket.rb passed an idle reader plus 100 messages from four senders with pings on MRI 4.0.9/JRuby 10.1.2.0 + websocket-driver 0.8.1. Removing the reader-readiness guard hung past 15 s. Ferrum #680's merged writer queue is not a reason to remove that guard; this is a bounded probe, not universal JRuby safety.
 - `client.rb#command`'s `timeout` is one deadline for lock wait, write and response. A frame still queued behind `@driver_mutex` at the deadline raises TimeoutError and keeps the connection; a frame cut off mid-write raises DeadBrowserError and closes it (a partial frame can't be reused); a response that landed during the send is still returned. Close/pong frames keep the no-progress `options.timeout`.
@@ -57,6 +54,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ### Outstanding adoption candidates
 
+- **[tiny]** Lightpanda #5347 (13654) ↔ `node.rb#MOVING_WAIT_DELAY`: page animation frames now last 17 ms, so reads 10 ms apart match mid-animation (0 of 24 waits reached the end on 13659). Reads 20, 30 or 50 ms apart reached it 24 of 24 times on 1.0.8, 1.0.10 and 13659 (macOS arm64, 2026-12-24). Don't copy Ferrum [#773](https://github.com/rubycdp/ferrum/pull/773) (open): its two animation frames start a fresh rAF chain, which Lightpanda runs faster than the page's own, and 0 of 24 waits reached the end on 13659.
 - **[medium]** `ferrum/network.rb#offline=` ↔ `network.rb`. From Lightpanda #5105 (13205), Network.emulateNetworkConditions can switch offline. Gate at 13205 / 1.0.10. On 1.0.10 and 13427 duplicate offline commands fired one event, fetch failed offline and succeeded online, and reset restored connectivity. Both older supported releases rejected offline mode. Keep throttling unsupported.
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
 
@@ -74,7 +72,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ## Cuprite
 
-https://github.com/rubycdp/cuprite — reviewed 2026-12-18. Release v1.0 (`492f9864fe`), main `9e422a5ece` (documentation and docs CI only). No open PRs. The Gemfile pins Cuprite 1.0 and the lockfile resolves Ferrum 1.0.0. Cuprite exposes a plain Ferrum browser and `driver.current_page`. URL lists and the unhandled-modal setter live on the driver (#406). Our driver accepts `raise_on_unhandled_modal:` at launch and lacks the URL lists and `current_page`.
+https://github.com/rubycdp/cuprite — reviewed 2026-12-24. Release v1.0 (`492f9864fe`), main `9e422a5ece` (documentation and docs CI only). No open PRs. The Gemfile pins Cuprite 1.0 and the lockfile resolves Ferrum 1.0.0. Cuprite exposes a plain Ferrum browser and `driver.current_page`. URL lists and the unhandled-modal setter live on the driver (#406). Our driver accepts `raise_on_unhandled_modal:` at launch and lacks the URL lists and `current_page`.
 
 Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit testing (#360), `node.rb#fill_text_input` avoids refocusing after Enter submits (#382), and select values read `selectedOptions` across optgroups (#387).
 

@@ -27,18 +27,20 @@ should copy". A Selenium method we don't answer is a feature request, not drift.
 ## The only surface in scope
 
 Each entry point with its Selenium counterpart (paths under
-`rb/lib/selenium/webdriver/common/`; surface as of 2026-12-02, PRs #277–#283, #287, #288, #309, #358):
+`rb/lib/selenium/webdriver/common/`; surface as of 2026-12-24, PRs #277–#283, #287, #288, #309, #358, #426, #429, #430):
 
 | Ours | Selenium counterpart | What must stay true |
 | --- | --- | --- |
 | `selenium_compat.rb#logs` → `Logs#get(:browser)`, `#available_types` | `logs.rb`, `log_entry.rb` | entries answer `level` / `message` / `timestamp` (wall-clock epoch ms) and `time` / `as_json` / `to_s` (`"#{time} #{level}: #{message}"`), matching `LogEntry` exactly (checked 2026-11-20); `level` is the severity string (`SEVERE`/`WARNING`/`INFO`/`DEBUG`), not the CDP console type; uncaught page errors are SEVERE entries |
 | `#manage.window.resize_to` | `manager.rb`, `window.rb` | `(width, height)` integers; we reject zero |
+| `#manage.add_cookie` / `delete_cookie` | `manager.rb` | `add_cookie` needs `name` and `value` and accepts `path domain secure http_only same_site expires` (Time, DateTime or Numeric); a blank name for `delete_cookie` raises ArgumentError |
 | `#manage.all_cookies` / `cookie_named` / `delete_all_cookies` | `manager.rb` | document-scoped; Hash keys `name value domain path expires(DateTime) secure http_only same_site`; `cookie_named` raises `NoSuchCookieError` |
 | `#download_path=` | `driver_extensions/downloads_files.rb` | directory path |
 | `#execute_async_script` | `driver.rb` | script receives a completion callback as its last argument |
 | `#execute_cdp` | `driver_extensions/has_cdp.rb` | `(method_string, **params)`, page-session scoped |
-| `#switch_to.alert` | `target_locator.rb`, `alert.rb` | returns the recorded plain `alert()` (`text`, `accept` acknowledging it once, `dismiss` an alias since a plain alert has one button; JavaScript already resumed, #358); a confirm/prompt raises `NotSupportedByDriverError`, none raises `ModalNotFound`. Selenium's `send_keys` and the other locators are not answered |
-| `#action.send_keys(*keys).perform` | `driver.rb#action(**)`, `action_builder.rb` | arrow keys and Enter only, others raise `NotSupportedByDriverError`; takes and ignores Selenium's `async:`/`devices:`/`duration:` (`Remote::Bridge#action`), an unknown keyword raises (#309) |
+| `#switch_to.alert` | `target_locator.rb`, `alert.rb` | returns the recorded plain `alert()` (`text`, `accept` acknowledging it once, `dismiss` an alias since a plain alert has one button; JavaScript already resumed, #358); a confirm/prompt raises `NotSupportedByDriverError`, none raises `ModalNotFound`. Selenium's alert `send_keys` and the frame/window locators are not answered |
+| `#switch_to.active_element` | `target_locator.rb` | the focused element, as a driver node |
+| `#action.send_keys(*keys)` / `move_to(element, right, down)` / `click(element = nil)` / `perform` | `driver.rb#action(**)`, `interactions/{key,pointer}_actions.rb` | actions run in order at `perform`; keys are Tab, the arrow keys and Enter only, others raise `NotSupportedByDriverError`; offsets start from the element's center; `click` without an element clicks at the pointer; takes and ignores Selenium's `async:`/`devices:`/`duration:` (`Remote::Bridge#action`), an unknown keyword raises (#309) |
 | `node.rb#native` (self) + `#attribute` | `element.rb` | `attribute` reads live properties (e.g. `validationMessage`) as strings |
 
 ```bash
