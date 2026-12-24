@@ -49,6 +49,20 @@ describe "real-apps check_baseline.rb" do
     refute_match(/undiagnosed/, out)
   end
 
+  # The weekly nightly run reaches this check, and the pinned release does not.
+  # Any other height means the layout moved again and needs a new diagnosis.
+  it "accepts the known label height in strict mode, and no other height" do
+    known = report.call([[controls, "expected: >= 38\n     got:    32"]])
+    shifted = report.call([[controls, "expected: >= 38\n     got:    20"]])
+
+    out, code = run.call(known, "STRICT_CAUSES" => "1")
+    assert_equal 0, code, out
+    assert_match(/goodjob-label-height .* — Run control size/, out)
+
+    out, code = run.call(shifted, "STRICT_CAUSES" => "1")
+    assert_equal 1, code, out
+  end
+
   it "flags a return of Advent’s reversed comment edit as a regression" do
     description = "Comments with comments user reacts to the answer with the thread open, edits and deletes a comment"
     key = "./spec/system/comments_spec.rb # #{description}"

@@ -47,3 +47,14 @@ goodjob-focus-outline:
   driver_hint: Run focus outline assertions with Cuprite (Chrome).
   patterns:
     - '^\./spec/system/performance_spec\.rb # Performance Page presents standard-size range controls[^\n]*\n ?expected: "solid" got: "none" \(compared using ==\) ?$'
+
+goodjob-label-height:
+  confidence: confirmed
+  summary: >-
+    Builds from 13422 pass the outline check, then stop at the next one:
+    the range labels measure 32px and the spec wants at least 38px. Layout
+    counts neither the 24px line height nor the two 1px borders.
+  reference: "lightpanda-io/browser#5290"
+  driver_hint: Run control size assertions with Cuprite (Chrome).
+  patterns:
+    - '^\./spec/system/performance_spec\.rb # Performance Page presents standard-size range controls[^\n]*\n ?expected: >= 38 got: 32 ?$'
