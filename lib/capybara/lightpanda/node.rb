@@ -3,7 +3,10 @@
 module Capybara
   module Lightpanda
     class Node < ::Capybara::Driver::Node
-      MOVING_WAIT_DELAY = ENV.fetch("LIGHTPANDA_NODE_MOVING_WAIT", 0.01).to_f
+      # Longer than one animation frame: Lightpanda runs a page's
+      # requestAnimationFrame loop at 60 Hz (17 ms, upstream #5347, build
+      # 13654), and two reads inside the same frame look like a node at rest.
+      MOVING_WAIT_DELAY = ENV.fetch("LIGHTPANDA_NODE_MOVING_WAIT", 0.05).to_f
       MOVING_WAIT_ATTEMPTS = ENV.fetch("LIGHTPANDA_NODE_MOVING_ATTEMPTS", 50).to_i
 
       attr_reader :remote_object_id
@@ -96,9 +99,8 @@ module Capybara
       end
 
       # Returns true when the element's bounding rect has changed between two
-      # samples taken `delay` seconds apart. Lightpanda has no real animation
-      # frame loop so most "movement" is JS-driven (style mutations); this
-      # works because getBoundingClientRect reflects those mutations.
+      # samples taken `delay` seconds apart. Movement here is JS-driven (style
+      # mutations), and getBoundingClientRect reflects it.
       def moving?(delay: MOVING_WAIT_DELAY)
         previous = rect
         sleep(delay)

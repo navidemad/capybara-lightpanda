@@ -54,7 +54,6 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ### Outstanding adoption candidates
 
-- **[tiny]** Lightpanda #5347 (13654) ↔ `node.rb#MOVING_WAIT_DELAY`: page animation frames now last 17 ms, so reads 10 ms apart match mid-animation (0 of 24 waits reached the end on 13659). Reads 20, 30 or 50 ms apart reached it 24 of 24 times on 1.0.8, 1.0.10 and 13659 (macOS arm64, 2026-12-24). Don't copy Ferrum [#773](https://github.com/rubycdp/ferrum/pull/773) (open): its two animation frames start a fresh rAF chain, which Lightpanda runs faster than the page's own, and 0 of 24 waits reached the end on 13659.
 - **[medium]** `ferrum/network.rb#offline=` ↔ `network.rb`. From Lightpanda #5105 (13205), Network.emulateNetworkConditions can switch offline. Gate at 13205 / 1.0.10. On 1.0.10 and 13427 duplicate offline commands fired one event, fetch failed offline and succeeded online, and reset restored connectivity. Both older supported releases rejected offline mode. Keep throttling unsupported.
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
 
@@ -66,6 +65,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 - Ferrum console ↔ `browser/console.rb`: page_errors is separate from console_logs; combining Runtime.exceptionThrown/Log with console messages breaks suites asserting a clean console. Console stackTrace is browser-blocked.
 - `ferrum/mouse.rb` ↔ `mouse.rb` (`move`/`down`/`up` only, trusted `Input.dispatchMouseEvent`), `node.rb#click`: approximate geometry does not justify coordinate clicks or `wheel`. Synthetic CLICK_JS events drive anchor navigation; do not assume native click-in-progress behavior applies.
 - Ferrum NodeMovingError ↔ `node.rb#wait_for_stop_moving`: proceed after bounded polls; without real animation/layout, persistent rect changes are script mutation rather than a reason to fail.
+- Ferrum [#773](https://github.com/rubycdp/ferrum/pull/773) (open) two-frame sampling ↔ `node.rb#MOVING_WAIT_DELAY` (50 ms): page animation frames last 17 ms from Lightpanda #5347 (13654), so reads 10 ms apart matched mid-animation. Ferrum's frames start a fresh rAF chain, which Lightpanda runs faster than the page's own: 0 of 24 waits reached the end on 13659, against 24 of 24 with reads 20 ms or more apart (macOS arm64, 2026-12-24).
 - Ferrum Frame ↔ `browser.rb#frame_stack`: iframe Nodes already provide the top/parent/element switching surface; a wrapper has no demonstrated consumer.
 - Ferrum #672/#685 frame idling ↔ `browser.rb` navigation sniff: ours waits on the main frame, so the Chrome PDF/OOPIF child-detach wait defect does not transfer directly. No claim of child-frame idle parity.
 - Ferrum #675 thrown values ↔ `browser/runtime.rb#raise_on_js_error!`: inspect exceptionDetails regardless of Error subtype; a returned Error is a value, not an exception.
