@@ -54,7 +54,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ### Outstanding adoption candidates
 
-- **[tiny]** Ferrum [#773](https://github.com/rubycdp/ferrum/pull/773) (open) ↔ `node.rb#moving?`/`#wait_for_stop_moving`: compare the rect across two animation frames instead of 10 ms apart. On nightly 13659 frames last 17 ms (Lightpanda #5347), so the wait returned mid-animation in every trial of a 30-frame move and of a 400 ms tween. Two-frame sampling reached the end on 1.0.10, 1.0.11-rc1 and 13659 (macOS arm64, 2026-12-24). Clicks and hovers don't call these helpers.
+- **[tiny]** Lightpanda #5347 (13654) ↔ `node.rb#MOVING_WAIT_DELAY`: page animation frames now last 17 ms, so reads 10 ms apart match mid-animation (0 of 24 waits reached the end on 13659). Reads 20, 30 or 50 ms apart reached it 24 of 24 times on 1.0.8, 1.0.10 and 13659 (macOS arm64, 2026-12-24). Don't copy Ferrum [#773](https://github.com/rubycdp/ferrum/pull/773) (open): its two animation frames start a fresh rAF chain, which Lightpanda runs faster than the page's own, and 0 of 24 waits reached the end on 13659.
 - **[medium]** `ferrum/network.rb#offline=` ↔ `network.rb`. From Lightpanda #5105 (13205), Network.emulateNetworkConditions can switch offline. Gate at 13205 / 1.0.10. On 1.0.10 and 13427 duplicate offline commands fired one event, fetch failed offline and succeeded online, and reset restored connectivity. Both older supported releases rejected offline mode. Keep throttling unsupported.
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
 
