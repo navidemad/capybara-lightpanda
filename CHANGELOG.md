@@ -1,14 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [0.25.1] - 2026-12-26
+
+> **The gem now downloads Lightpanda 1.0.11** (was 1.0.10). The next run after `bundle update` fetches it. To stay on 1.0.10, set `LIGHTPANDA_VERSION=1.0.10`.
 
 ### Changed
 
-- The default download is now Lightpanda 1.0.11. WebSocket connections, such as Action Cable’s, stay open past 15 seconds, and a page can open more than six to the same host. `accessible_name` leaves out content hidden with `aria-hidden`.
+- With Lightpanda 1.0.11, WebSocket connections such as Action Cable’s stay open past 15 seconds, and a page can open more than six to the same host.
+- Going back after an iframe has navigated returns to the previous page. It used to load the iframe’s URL in place of the page.
+- `send_keys(:escape)` closes an open popover, and `accessible_name` leaves out content hidden with `aria-hidden`.
 
 ### Fixed
 
 - Clicking a link that opens in a named iframe loads the iframe and keeps the page. The page used to be replaced by the link’s destination. Links on a page with `<base target>` also open where it says, on Lightpanda 1.0.11 and later.
+- Text no longer ends up split between two fields when a Turbo Stream renders while you type. This affected `send_keys`, and `fill_in` on fields with `minlength` or `maxlength`.
+- `wait_for_stop_moving` and `moving?` no longer report an element at rest in the middle of an animation.
 
 ## [0.25.0] - 2026-12-21
 
