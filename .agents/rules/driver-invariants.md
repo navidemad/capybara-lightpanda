@@ -20,6 +20,7 @@ What a change to the driver must keep, and why. The mechanics are in the code co
 ## Nodes and frames
 
 - Lightpanda runs `callFunctionOn` in the top document's context even when `this` is in an iframe. Node JavaScript reaches its window and document through `this.ownerDocument(.defaultView)`: a bare `window.location` in `CLICK_JS` made a link inside a frame navigate the whole page (`frame_link_navigation_test.rb`).
+- `CLICK_JS` never navigates. The browser follows the click it dispatches, on every supported version, with the link's `target`, fragment, `download` and `javascript:` handled. Navigating again replaced the page when a link opened an iframe or a new window (`link_target_test.rb`).
 - Inside `within_frame`, scripts are compiled with the frame's own `eval` and called from the `<iframe>` element. The frame's execution context can't take the top-context node handles that `find` returns (`frame_script_test.rb`).
 - A cross-origin iframe has no reachable `contentDocument`, so `Browser#in_frame_scope` retries in the frame's own context. Try the same-origin path first: it costs no extra round trip (`cross_origin_frame_test.rb`).
 - Route node operations through `Node#call`, which holds the stale-node error handling.

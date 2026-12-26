@@ -10,8 +10,8 @@ require_relative "../test_helper"
 # `http://mailto:someone@host/`, so the test left the page and fetched whatever
 # host the address named; on nightlies 10261–10535 a `tel:` click lost the
 # execution context and raised NoExecutionContextError after the full timeout.
-# CLICK_JS must also not navigate to such a link itself, and must not cancel the
-# click, so page code still sees an uncancelled one.
+# CLICK_JS must not cancel the click either, so page code still sees an
+# uncancelled one.
 describe "Capybara::Lightpanda clicks on links to external schemes" do
   let(:session) { TestSessions::Lightpanda }
 

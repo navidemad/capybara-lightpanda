@@ -376,6 +376,32 @@ class TestApp
     HTML
   end
 
+  # Links that open somewhere other than their own window. `base` sets the
+  # page's `<base target>`. Opening the page resets the destination's counter.
+  set :link_target_loads, 0
+
+  get "/lightpanda/link_targets" do
+    settings.link_target_loads = 0
+    base = %(<base target="#{Rack::Utils.escape_html(params['base'])}">) if params["base"]
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <head><title>Link targets</title>#{base}</head>
+        <body>
+          <iframe id="results" name="results" src="/lightpanda/frame_content"></iframe>
+          <a href="/lightpanda/link_target_destination" target="results">Show in frame</a>
+          <a href="/lightpanda/link_target_destination" target="_blank">Open in new window</a>
+          <a href="/lightpanda/link_target_destination">Follow the base target</a>
+        </body>
+      </html>
+    HTML
+  end
+
+  get "/lightpanda/link_target_destination" do
+    settings.link_target_loads += 1
+    "<!DOCTYPE html><title>Destination</title><p id='destination'>Destination</p>"
+  end
+
   # Same frame shape with a text field inside, for send_keys into an iframe.
   get "/lightpanda/with_input_frame" do
     <<~HTML
