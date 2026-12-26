@@ -6,6 +6,10 @@
 
 - The default download is now Lightpanda 1.0.11. WebSocket connections, such as Action Cable’s, stay open past 15 seconds, and a page can open more than six to the same host. `accessible_name` leaves out content hidden with `aria-hidden`.
 
+### Fixed
+
+- Clicking a link that opens in a named iframe loads the iframe and keeps the page. The page used to be replaced by the link’s destination. Links on a page with `<base target>` also open where it says, on Lightpanda 1.0.11 and later.
+
 ## [0.25.0] - 2026-12-21
 
 ### Added

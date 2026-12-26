@@ -194,8 +194,7 @@ describe "Upstream Lightpanda bug repros & workarounds" do
   # ───────────────────────────────────────────────
   # Bug #1 — Element.click() threw via Runtime.callFunctionOn.
   # Workaround: CLICK_JS dispatches a synthetic MouseEvent('click'). The
-  # browser runs a submit button's default action (form submission) itself;
-  # CLICK_JS only navigates links, through `location`.
+  # browser runs the default action itself: it submits forms and follows links.
   # ───────────────────────────────────────────────
 
   describe "Bug #1 — click() workaround" do

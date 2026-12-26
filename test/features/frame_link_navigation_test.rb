@@ -4,14 +4,11 @@ require_relative "../test_helper"
 
 # A link clicked inside an iframe navigates that iframe, not the whole page.
 #
-# `CLICK_JS` drives `<a href>` navigation itself by assigning a location. It
-# runs through `Runtime.callFunctionOn`, and Lightpanda runs that in the top
-# document's context even for an iframe node, so a bare `window.location`
-# was the top window's: `click_link` inside `within_frame` replaced the whole
-# page with the frame's target (the iframe, and everything around it, gone),
-# and a `#fragment` link in a frame did the same, since its URL never matched
-# the top page's. Chrome navigates the frame. The location now comes from the
-# link's own document, and `target="_top"` / `"_parent"` still leave the frame.
+# WHY THIS MATTERS: `CLICK_JS` runs in the top document's context even for a
+# node in an iframe. When it navigated links itself, `click_link` inside
+# `within_frame` replaced the whole page, `#fragment` links included. The
+# browser follows the click now, in the link's own frame, and
+# `target="_top"` / `"_parent"` still leave it.
 describe "Capybara::Lightpanda link clicks inside an iframe" do
   let(:session) { TestSessions::Lightpanda }
 

@@ -824,9 +824,13 @@ module Capybara
       # We dispatch a `MouseEvent` (not a generic `Event`) because Turbo's link
       # and form interceptors guard with `event instanceof MouseEvent` before
       # they consider intercepting — a synthetic `Event('click')` is silently
-      # ignored by Turbo Frame / Drive, and CLICK_JS would then fall through to
-      # the manual default action below, which does a full-page navigation
-      # instead of a frame swap.
+      # ignored by Turbo Frame / Drive, and the click would do a full-page
+      # navigation instead of a frame swap.
+      #
+      # Links: the browser follows the dispatched click itself, including the
+      # link's `target`, <base target>, fragments, downloads and `javascript:`.
+      # Never navigate from here as well: a second navigation replaced the page
+      # when the link opened an iframe or a new window (`link_target_test.rb`).
       #
       # Submit buttons (`<input type=submit>`, `<input type=image>`,
       # `<button type=submit>`): native click on the dispatched MouseEvent
@@ -935,55 +939,8 @@ module Capybara
               return;
             }
             hit.dispatchEvent(new EventCtor('mouseup', mouseOptions));
-            var clickEvt = new EventCtor('click', mouseOptions);
-            // A link to a scheme the browser can't fetch (mailto:, tel:, sms:…)
-            // goes to an external app in Chrome and the page stays. The link's
-            // own activation is a no-op for it since upstream #3940 (10536, in
-            // the floor); don't navigate to it ourselves either.
-            var link = hit.closest ? hit.closest('a[href]') : null;
-            var scheme = link && /^\\s*([a-z][a-z0-9+.-]*):/i.exec(link.getAttribute('href'));
-            var external = !!scheme && !/^(https?|about|blob|data|file|javascript)$/i.test(scheme[1]);
-            var notCancelled = hit.dispatchEvent(clickEvt);
+            hit.dispatchEvent(new EventCtor('click', mouseOptions));
             if (mouseOptions.detail === 2) hit.dispatchEvent(new EventCtor('dblclick', mouseOptions));
-            if (external || !notCancelled || clickEvt.defaultPrevented) return;
-            // Native activation has already started the download (upstream
-            // #4124, 11097, in the floor). Navigating again cancels it and
-            // replaces the document. Keep the complete synthetic event sequence
-            // and its cancellation, but stop here.
-            if (link && link.hasAttribute('download')) return;
-            var tag = hit.tagName;
-            // A `javascript:` link never navigates: the click's own activation
-            // behavior has already run its code. Assigning it to location.href
-            // makes Lightpanda request `http://javascript:…`, and since upstream
-            // #3843 (build 10261) that failed navigation leaves the page with no
-            // execution context — `href="javascript:void(0)"` toggles (select2,
-            // Bootstrap) killed the page (lightpanda-io/browser#3898).
-            if (tag === 'A' && /^\\s*javascript:/i.test(hit.getAttribute('href') || '')) return;
-            if (tag === 'A' && hit.href && hit.target !== '_blank') {
-              // Navigate the link's own window, never the bare `window`:
-              // Lightpanda runs callFunctionOn in the top document's context
-              // even for a node inside an iframe, so `window` would be the top
-              // window and a link clicked in a frame replaced the whole page.
-              var own = hit.ownerDocument.defaultView || window;
-              var target = (hit.target || '').toLowerCase();
-              var win = (target === '_top' && own.top) || (target === '_parent' && own.parent) || own;
-              // Same-document fragment-only navigation: just update hash (or do
-              // nothing if identical). Mirrors Chrome — assigning location.href
-              // to a same-document URL on Lightpanda triggers a real navigation
-              // tick that cancels pending setTimeout callbacks and clears form
-              // values, which breaks any test driving DOM updates from a click
-              // handler on `<a href="#...">`.
-              var dest = new URL(hit.href, hit.ownerDocument.baseURI);
-              var here = new URL(win.location.href);
-              if (dest.origin === here.origin && dest.pathname === here.pathname &&
-                  dest.search === here.search) {
-                if (dest.hash !== here.hash) {
-                  win.location.hash = dest.hash;
-                }
-              } else {
-                win.location.href = hit.href;
-              }
-            }
           }
         }
       JS
