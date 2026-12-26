@@ -4,7 +4,7 @@ paths: ["lib/capybara/lightpanda/**", "test/**", "spec/**", ".github/real-apps/c
 
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-26 at `b8f2a9adf` (13717). The published macOS arm64 nightly is `98e46fcbd` (13700). Release 1.0.11 is `6e6e18813` (13618). The gem still pins 1.0.10, `eced51f07` (13365).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-26 at `b8f2a9adf` (13717). The published macOS arm64 nightly is `98e46fcbd` (13700). Release 1.0.11 is `6e6e18813` (13618), pinned by #440. Release 1.0.10 is `eced51f07` (13365).
 
 ## Version and transport constraints
 
@@ -172,7 +172,7 @@ Release 1.0.10 is build 13365. In its [Linux stable matrix](https://github.com/n
 - Element geometry can shift with shrink-to-fit wrapping (#5222, 13377), block flow through display:contents (#5226, 13379), loaded image dimensions (#5132, 13391) and clipped aspect-ratio boxes (#5240, 13399). #5244 changes hit order for overlapping boxes and horizontal scrollIntoView. #5246 changes flex row alignment.
 - Window methods such as setTimeout use the owning frame’s realm from #5223 (13397). #5243 extends frame ownership to fetch, matchMedia and open. Keep CDP handle scoping separate.
 
-Release 1.0.11 is build 13618: rc1 plus one string-ownership fix (#5423), with no CDP change. We haven’t run the suites on it. 1.0.11-rc1 (13617) passed 941 Minitest runs and the shared specs on macOS arm64 (2026-12-24). In its [Linux real-apps run](https://github.com/navidemad/capybara-lightpanda/actions/runs/51512615005) only GoodJob’s label height failed (#5290). The skip audit passed 1 of 8: `obscured?` for elements outside the viewport, which still fails on 1.0.10. Drop that skip with the 1.0.11 pin.
+Release 1.0.11 is build 13618: rc1 plus one string-ownership fix (#5423). It passed 944 Minitest runs and the shared specs on macOS arm64 (2026-12-26). In its [Linux real-apps run](https://github.com/navidemad/capybara-lightpanda/actions/runs/51932664498) all 11 apps passed, with GoodJob’s label height as the one accepted failure (#5290). `obscured?` for elements outside the viewport works from this release and still fails on 1.0.10.
 
 After 1.0.10, in 1.0.11:
 
