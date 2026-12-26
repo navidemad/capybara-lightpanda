@@ -20,11 +20,20 @@ function tracker() {
   const document = win.document;
   const signals: string[] = [];
   const console = { debug: (marker: string) => signals.push(marker) };
-  const pending = new Function(
+  // Animation frames run when a test calls runFrame.
+  const frames: (() => void)[] = [];
+  const requestAnimationFrame = (callback: () => void) => frames.push(callback);
+  const runFrame = () => frames.splice(0).forEach((callback) => callback());
+  const { pending, restoring } = new Function(
     "document",
     "console",
-    `${TURBO_SRC}\n;return function() { return _pendingTurboOps; };`,
-  )(document, console) as () => number;
+    "requestAnimationFrame",
+    `${TURBO_SRC}
+    return {
+      pending: function() { return _pendingTurboOps; },
+      restoring: function() { return _pendingFocusRestorations > 0; }
+    };`,
+  )(document, console, requestAnimationFrame) as { pending: () => number; restoring: () => boolean };
 
   const dispatch = (name: string, target: EventTarget, detail: object = {}) =>
     target.dispatchEvent(new win.CustomEvent(name, { bubbles: true, cancelable: true, detail }));
@@ -37,7 +46,7 @@ function tracker() {
     return controller;
   };
 
-  return { win, document, signals, pending, dispatch, startFetch };
+  return { win, document, signals, pending, restoring, requestAnimationFrame, runFrame, dispatch, startFetch };
 }
 
 test("an aborted fetch counts down, so the tracker returns to idle", () => {
@@ -154,4 +163,42 @@ test("a rejected stream releases only its own operation while another render run
   finish();
   await second;
   expect(t.pending()).toBe(0);
+});
+
+// Focus restoration after a stream render (Cuprite #410). Turbo requests its
+// frame after the event, so a count released by a frame requested during the
+// event would report "settled" just before Turbo steals focus.
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test("focus stays reserved until Turbo has restored it", async () => {
+  const t = tracker();
+  let restoringWhenTurboFocuses: boolean | undefined;
+  expect(t.restoring()).toBe(false);
+
+  t.dispatch("turbo:before-stream-render", t.document);
+  // withPreservedFocus: await nextAnimationFrame(), then focus.
+  new Promise<void>((resolve) => t.requestAnimationFrame(resolve))
+    .then(() => {})
+    .then(() => { restoringWhenTurboFocuses = t.restoring(); });
+  await tick();
+  expect(t.restoring()).toBe(true);
+
+  t.runFrame();
+  await tick();
+
+  expect(restoringWhenTurboFocuses).toBe(true);
+  expect(t.restoring()).toBe(false);
+});
+
+test("a canceled stream render still reserves focus, because Turbo restores it anyway", async () => {
+  const t = tracker();
+  t.document.addEventListener("turbo:before-stream-render", (event) => event.preventDefault());
+
+  t.dispatch("turbo:before-stream-render", t.document);
+  expect(t.restoring()).toBe(true);
+
+  await tick();
+  t.runFrame();
+  await tick();
+  expect(t.restoring()).toBe(false);
 });

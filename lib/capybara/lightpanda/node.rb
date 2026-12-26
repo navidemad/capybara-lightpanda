@@ -336,8 +336,7 @@ module Capybara
       # so a slow server round-trip is awaited, as after a click.
       def send_keys(*)
         driver.browser.prepare_user_input
-        driver.browser.focus_unreachable_frames if @frame_scoped
-        call(SEND_KEYS_FOCUS_JS)
+        focus_for_typing
         driver.browser.keyboard.type(*)
         driver.browser.wait_for_idle
       end
@@ -648,11 +647,33 @@ module Capybara
         return call(SET_VALUE_JS, str) if last_char.nil?
         return if last_char == false
 
-        driver.browser.focus_unreachable_frames if @frame_scoped
-        call(SEND_KEYS_FOCUS_JS, true)
+        focus_for_typing(move_caret_to_end: true)
         driver.browser.keyboard.type_character(last_char)
         call(COMMIT_EDIT_JS)
         driver.browser.wait_for_idle
+      end
+
+      # Takes focus for the keys that follow, once no Turbo focus restoration
+      # is pending: one landing between this call and a key would send the key
+      # to another field. The check and the focus share one JS call, and a
+      # stream rendered later restores focus to this node, so nothing is left
+      # to race. Focus is not checked again while typing: a page that moves it
+      # on purpose (one-digit code fields) looks the same as Turbo.
+      #
+      # The JS answers nil once focused, else whether the node already had
+      # focus: its caret must then survive losing focus during the wait.
+      def focus_for_typing(move_caret_to_end: false)
+        deadline = Utils::Wait.deadline(Browser::FOCUS_RESTORATION_WAIT)
+        keep_caret = false
+        loop do
+          driver.browser.focus_unreachable_frames if @frame_scoped
+          expired = Utils::Wait.monotonic_time > deadline
+          had_focus = call(SEND_KEYS_FOCUS_JS, move_caret_to_end, keep_caret, expired)
+          return if had_focus.nil?
+
+          keep_caret ||= had_focus
+          sleep Browser::FOCUS_RESTORATION_INTERVAL
+        end
       end
 
       def warn_unsupported_set_options(options)
@@ -1421,24 +1442,31 @@ module Capybara
       # it has focus: it keeps its caret only when the selection is already in
       # it. A node inside an editing host that can't take focus itself (the
       # <p> of a rich-text editor) focuses its host, as in Chrome.
+      #
+      # While Turbo is about to give focus back in this document or one that
+      # holds it, does nothing unless `force`: see Node#focus_for_typing.
       SEND_KEYS_FOCUS_JS = <<~JS
-        function(moveCaretToEnd) {
+        function(moveCaretToEnd, keepCaret, force) {
           var doc = this.ownerDocument;
-          var frameFocused = true;
+          var restoring = false;
           // A cross-origin frame's frameElement is null in Chrome; Lightpanda
           // throws ("no access"). Its <iframe> is focused from the page side
           // instead (Browser#focus_unreachable_frames).
           var frameOf = function(w) { try { return w.frameElement; } catch (e) { return null; } };
-          for (var w = doc.defaultView, frame; w && (frame = frameOf(w)); w = frame.ownerDocument.defaultView) {
-            if (frame.ownerDocument.activeElement !== frame) {
-              frameFocused = false;
-              frame.focus();
-            }
+          var unfocusedFrames = [];
+          for (var w = doc.defaultView, frame; w; w = frame && frame.ownerDocument.defaultView) {
+            if (w._lightpanda && w._lightpanda.turbo.restoringFocus()) restoring = true;
+            frame = frameOf(w);
+            if (frame && frame.ownerDocument.activeElement !== frame) unfocusedFrames.push(frame);
           }
+          var frameFocused = !unfocusedFrames.length;
           var selection = doc.defaultView && doc.defaultView.getSelection();
           var caretInside = this !== doc.body ||
             !!(selection && selection.rangeCount && this.contains(selection.anchorNode));
-          if (!moveCaretToEnd && doc.activeElement === this && frameFocused && caretInside) return;
+          var hasFocus = doc.activeElement === this && frameFocused && caretInside;
+          if (restoring && !force) return hasFocus;
+          unfocusedFrames.forEach(function(frame) { frame.focus(); });
+          if (!moveCaretToEnd && hasFocus) return;
           this.focus();
           if (doc.activeElement !== this) {
             var host = this.isContentEditable ? this.parentElement : null;
@@ -1449,6 +1477,7 @@ module Capybara
               return;
             }
           }
+          if (keepCaret && !moveCaretToEnd) return;
           if (typeof this.setSelectionRange === 'function') {
             // Throws on types without a selection (email, number, …) — those
             // have no caret to place.

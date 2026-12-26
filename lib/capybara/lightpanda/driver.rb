@@ -87,6 +87,12 @@ module Capybara
       def send_keys(*keys)
         browser.prepare_user_input
         active_element&.send_keys(*keys)
+      rescue ObsoleteNode
+        # Raised before any key went out: a Turbo stream replaced the focused
+        # element while Node#focus_for_typing waited. Turbo focuses the
+        # replacement, so the keys belong there.
+        browser.wait_for_focus_restoration
+        active_element&.send_keys(*keys)
       end
 
       # Accepting `**hints` is what makes Capybara send them (it checks the
