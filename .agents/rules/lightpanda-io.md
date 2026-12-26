@@ -4,19 +4,19 @@ paths: ["lib/capybara/lightpanda/**", "test/**", "spec/**", ".github/real-apps/c
 
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-24 at `bda86daad` (13659), also the published macOS arm64 nightly. Release 1.0.10 is `eced51f07` (13365), and the gem pins it. 1.0.11-rc1 is `80866c26a` (13617).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-26 at `b8f2a9adf` (13717). The published macOS arm64 nightly is `98e46fcbd` (13700). Release 1.0.11 is `6e6e18813` (13618). The gem still pins 1.0.10, `eced51f07` (13365).
 
 ## Version and transport constraints
 
 - Floors: `Process::MINIMUM_NIGHTLY_BUILD = 13033` and `MINIMUM_RELEASE = 1.0.8` refer to the same commit (`dc2af9568`, raised 2026-12-18). `process.rb` owns the floor rationale. Release binaries have no `nightly_build`; only gate behavior above the floor and remove gates when raising it.
 - A release prints bare semver; a nightly includes `git rev-list --count` and a hash. Keep both floors aligned. Only releases are reproducible pins: the rolling nightly tag is overwritten. A release candidate prints `<semver>-rcN.<count>+<hash>` (`build.zig#resolveVersion`); `Process::RC_VERSION` checks its counter against the nightly floor, so an RC takes the nightly-gated paths.
-- The gem selects `{aarch64,x86_64}-{linux,macos}`. Keep Intel Macs and Graviton supported. Standard Linux builds require glibc 2.38 on arm64 and 2.35 on amd64. Debian 12 and Ubuntu 22.04 arm64 fall short. Main adds separate -musl release targets (#5251). Verify published assets before changing Binary::PLATFORMS.
+- The gem selects `{aarch64,x86_64}-{linux,macos}`. Keep Intel Macs and Graviton supported. Standard Linux builds require glibc 2.38 on arm64 and 2.35 on amd64. Debian 12 and Ubuntu 22.04 arm64 fall short. From 1.0.11, releases also ship `lightpanda-{aarch64,x86_64}-linux-musl` (#5251). `Binary::PLATFORMS` doesn’t select them, and we haven’t run them yet.
 - Zig 0.17 + V8, html5ever, libcurl and CSSOM; geometry and screenshots remain approximate, without a full layout/paint engine.
 - WebSocket upgrade rejects `Origin` unless `--remote-allow-origins` permits it. `Host` accepts IP literals, exact lowercase `localhost:<port>`, or explicit `--advertise-host`; bare/uppercase localhost and suffix attacks fail. Spawned clients use the logged address and send no Origin. The Host check also guards HTTP routes including `/json/*`.
 
 ## CDP commands used by the gem
 
-All **40 distinct literal commands** have dispatch paths from the floor through main 13659. The inventory includes `selenium_compat.rb`’s document-scoped cookie helpers. Runtime evaluate/callFunctionOn/getProperties/releaseObject pass through `sendInspector` → `Target.callInspector` → V8.
+All **40 distinct literal commands** have dispatch paths from the floor through main 13717. The inventory includes `selenium_compat.rb`’s document-scoped cookie helpers. Runtime evaluate/callFunctionOn/getProperties/releaseObject pass through `sendInspector` → `Target.callInspector` → V8.
 
 **Multi-target CDP.** Each Target has an inspector context group. The root frame id equals target_id, which navigation relies on. Context disposal closes all targets. Target.createTarget caps the count at 16 through 1.0.9 and 32 from #5151 (13263). The driver exposes one window. The gem leaves experimental sharedbrowser off.
 
@@ -102,6 +102,7 @@ LP.getNodeDetails
 LP.detectForms               LP.clickNode
 LP.fillNode                  LP.scrollNode
 LP.configureCDP              LP.getContentSignal
+Storage.clearDataForOrigin (#5385, 13705)
 ```
 
 ## Constraints the driver must preserve
@@ -126,11 +127,11 @@ LP.configureCDP              LP.getContentSignal
 - **Popovers:** from #5187 (13502) a trusted Escape or pointer press outside closes an auto popover. `send_keys(:escape)` does so. CLICK_JS is untrusted, so clicking elsewhere leaves it open.
 - **Errors:** page_errors stays separate from console_logs. `consoleAPICalled`/`exceptionThrown` `timestamp` is whole seconds since boot through 1.0.9 and epoch milliseconds from #5135 (13195). Keep `received_at` for Selenium LogEntry across supported versions. Runtime.exceptionThrown is absent when page error is cancelled, for handled same-tick rejections and for driver Runtime failures. No stackTrace; line/column are zero-based; rejections have 0/0 and no URL. Console object arguments have descriptions but no value; keep primitive sentinels and console_arg_text fallback. From 13112/13114 (#4730, #4788) an uncaught error from a no-cors cross-origin classic script reaches the page as "Script error." (muted, per spec), while `Runtime.exceptionThrown` keeps the real message and location, as in Chrome.
 - **Network:** From #5247 network timestamps carry fractional seconds. Redirects repeat requestId with redirectResponse and no intermediate responseReceived. Close each previous hop and resolve responses onto the last open entry, or idle waits strand pending traffic. Cross-origin hops drop Authorization; response names are lowercase. Worker fetches count in page traffic. From #5136 (13213), request.url and response.url omit fragments. Only request.urlFragment carries the hash. Exchange reads request.url directly, so a visit to /probe#hash records /probe on 13271 and /probe#hash on 1.0.9.
-- **WebSockets:** on 1.0.10 the browser closes every page socket after 15 s with code 1006, because `--http-timeout` covers its whole life. Only six per host open, and other requests to that host then wait. Action Cable has to reconnect. #5358 (13571) fixes both. Ten sockets stayed open for 43 s on 1.0.11-rc1.
+- **WebSockets:** on 1.0.10 the browser closes every page socket after 15 s with code 1006, because `--http-timeout` covers its whole life. Only six per host open, and other requests to that host then wait. Action Cable has to reconnect. #5358 (13571) fixes both. Ten sockets stayed open for 43 s on 1.0.11-rc1, and 1.0.11 has the same code.
 - **Headers/CORS:** fixed Sec-Ch-Ua outranks CLI, then CDP, script and defaults. From #5384 (13625) navigations also send Upgrade-Insecure-Requests, and HTTPS and localhost requests send Sec-Ch-Ua-Platform and Sec-Ch-Ua-Mobile. Mozilla-containing UA overrides are rejected. CORS is on by default; keep it. Blocked requests emit loadingFailed/CorsBlocked without a response; the traffic entry must close. Fetch/XHR hide cross-origin response headers not listed in Access-Control-Expose-Headers. Preflight cache survives context reset.
 - **Cookies:** insecure SameSite=None is refused with success:false; invalid names/values raise -32602. Unspecified SameSite is Lax and omitted from output; legacy stores may need None stripped from insecure cookies. Domain without a leading dot is host-only; HTTPS URL forces Secure. deleteCookies ignores partitionKey. A cross-site subrequest's response can only set SameSite=None cookies; Lax/Strict need a same-site request or a top-level navigation (Chrome parity).
 - **Reset/teardown:** dispose the context before clearing Network enabled state; replies route by command id, not sessionId. Keep quit_all's socket close before SIGTERM and TERM→3s→KILL escalation for crash/GC paths. CDP blocklists and disabled cache can survive context disposal through 1.0.9. From #5143 (13246) disposal restores the configured blocklist and re-enables cache. New contexts start online.
-- **Files/downloads:** DOM.setFileInputFiles reads browser-host paths. CLICK_JS avoids a second navigation that would cancel a download. MIME alone does not trigger one. From #5224 (13368), completed disk downloads report `Browser.downloadProgress.filePath`. Keep deriving the path from the start event for older builds, including 1.0.10.
+- **Files/downloads:** DOM.setFileInputFiles reads browser-host paths. CLICK_JS avoids a second navigation that would cancel a download. MIME alone does not trigger one. From #5224 (13368), completed disk downloads report `Browser.downloadProgress.filePath`. Keep deriving the path from the start event for older builds.
 - **Drag:** hidden upload input belongs in the dropzone's document; fire dragenter→dragover→drop. HTML5 drag_to ends with drop OR dragleave, never both. A non-HTML5 drag_to drives trusted `Input.dispatchMouseEvent` press/moves/release between the two centers (`node.rb#pointer_drag_to`); `LEGACY_DRAG_CHECK_JS` releases its probe mousedown, or jQuery UI starts dragging from 0,0. Pointer drags send modifiers. `drag_by` remains unsupported. Input.dispatchDragEvent does not yet support files/native dragstart and does not replace this path.
 
 ## Floor behavior that surprises Chrome-trained readers
@@ -151,7 +152,7 @@ LP.configureCDP              LP.getContentSignal
 
 Release 1.0.9 is build 13186.
 
-- Pointer Capture API (#5093, 13148, closes #4568) directs pointer input to the capture target, which GoodJob's chart drags need.
+- Pointer Capture API (#5093, 13148) directs pointer input to the capture target, which GoodJob's chart drags need.
 - Shadow trees match only their own stylesheets, with `:host` (#5066, 13072; #5090, 13124), and `adoptedStyleSheets` apply (#5086, 13120): visibility inside web components follows their own CSS. `innerHTML` inserting `<style>`/`<link>` now applies and loads them (#5060, 13044).
 - `<noscript>` and closed `<details>` content stay hidden under an author `display` (#5094, 13155); `content-visibility: hidden` and `hidden="until-found"` hide content from checkVisibility/innerText (#5097, 13136). Matches Chrome; `has_text?` can stop matching text a stale page showed.
 - A timer-queued navigation holds `LP.waitUntil settled` (#5091, 13128). `rejectionhandled` carries the reason (#5080, 13079). `performance.mark`/`measure` exist (#5095, 13134). `select.item()`/`namedItem()`/`select[i]` (#5079, 13077).
@@ -171,14 +172,20 @@ Release 1.0.10 is build 13365. In its [Linux stable matrix](https://github.com/n
 - Element geometry can shift with shrink-to-fit wrapping (#5222, 13377), block flow through display:contents (#5226, 13379), loaded image dimensions (#5132, 13391) and clipped aspect-ratio boxes (#5240, 13399). #5244 changes hit order for overlapping boxes and horizontal scrollIntoView. #5246 changes flex row alignment.
 - Window methods such as setTimeout use the owning frame’s realm from #5223 (13397). #5243 extends frame ownership to fetch, matchMedia and open. Keep CDP handle scoping separate.
 
-1.0.11-rc1 (13617) passed 941 Minitest runs and the shared specs on macOS arm64 (2026-12-24). In its [Linux real-apps run](https://github.com/navidemad/capybara-lightpanda/actions/runs/51512615005) only GoodJob’s label height failed (#5290). The skip audit passed 1 of 8: `obscured?` for elements outside the viewport, which still fails on 1.0.10. Drop that skip with the 1.0.11 pin.
+Release 1.0.11 is build 13618: rc1 plus one string-ownership fix (#5423), with no CDP change. We haven’t run the suites on it. 1.0.11-rc1 (13617) passed 941 Minitest runs and the shared specs on macOS arm64 (2026-12-24). In its [Linux real-apps run](https://github.com/navidemad/capybara-lightpanda/actions/runs/51512615005) only GoodJob’s label height failed (#5290). The skip audit passed 1 of 8: `obscured?` for elements outside the viewport, which still fails on 1.0.10. Drop that skip with the 1.0.11 pin.
 
-After 1.0.10 (all but the last are in 1.0.11-rc1):
+After 1.0.10, in 1.0.11:
 
-- Accessible names skip aria-hidden content (#5293, 13582), and a wrapping label names only its own control (#5340, 13605). `accessible_name` returned “Inbox 3 3 unread” on 1.0.10 and “Inbox 3 unread” on rc1.
+- Accessible names skip aria-hidden content (#5293, 13582), and a wrapping label names only its own control (#5340, 13605). `accessible_name` returned “Inbox 3 3 unread” on 1.0.10 and “Inbox 3 unread” on 1.0.11-rc1.
 - Inline handlers see their element, form and document by name (#5336, 13560). Clicking a link with an empty href reloads the page (#5322, 13532).
 - Layout applies Chrome’s default margins (#5326, 13540), collapses margins (#5308, 13494), moves boxes by stylesheet transforms (#5276, 13492) and measures offsetTop/Left from the offsetParent (#5329, 13542). innerText keeps the spaces around inputs and inline blocks (#5321, 13530).
-- requestAnimationFrame slows from about 6 ms to 17 ms after 10 nested frames, and to 250 ms after 160 (#5347, 13654, not in rc1). See the motion entry in `ruby-cdp-peers.md`.
+
+After 1.0.11:
+
+- requestAnimationFrame slows from about 6 ms to 17 ms after 10 nested frames, and to 250 ms after 160 (#5347, 13654). See the motion entry in `ruby-cdp-peers.md`.
+- `getAnimations()` on the document and on elements lists running and paused `Element.animate` animations, but not CSS ones (#5295, 13678).
+- Scripts in a shadow tree run when its host is inserted, not only when the host was already connected (#5337, 13710).
+- A drop-down select is one line tall and as wide as its widest option, so elements after it move up (#5402, 13717). `min()`, `max()` and `clamp()` lengths resolve (#5377, 13697), and `@supports` rejects unknown keywords (#5390, 13713).
 
 ## Upstream open issues that affect this gem
 
@@ -187,12 +194,12 @@ After 1.0.10 (all but the last are in 1.0.11-rc1):
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
 | #5171 | Isolation | Same-origin pages in one context share sessionStorage. Check before adding popup support. |
 | #5209 | Interception | The opener’s Fetch session can miss popup requests. Use browser-level interception from #5242. |
-| #5290 | Layout | A bordered inline-flex label measures 32px where Chrome gives 38px, still so on 13659. GoodJob’s range-control example fails on it. |
-| #5292 | Animation | `document.getAnimations` is undefined even with the animation feature, so waits built on it throw. |
+| #5290 | Layout | A bordered inline-flex label measures 32px where Chrome gives 38px, still so on 1.0.11 and 13700. GoodJob’s range-control example fails on it. |
+| #5292 | Animation | `document.getAnimations` is undefined through 1.0.11, so waits built on it throw. On 13700 it exists but returned no CSS animation, so such a wait ends at once. |
 | #5353 | Frames | An iframe keeps about:blank and a null origin after document.open(), which slows Stripe.js by 6 s per payment method. |
 | #5368 | Resources | With image loading on, 40 or more images delay DOMContentLoaded and fetch. |
 | #5372 | Requests | Requests queued behind six slow ones to the same host can fail with OperationTimedout. |
-| #5253 | Requests | `new Request(url).signal` was null on 1.0.9, 1.0.10-rc1 and 13395. Passing it to AbortSignal.any can fail before fetch. |
+| #5253 | Requests | `new Request(url).signal` is null from 1.0.9 through 1.0.11 and 13700. Passing it to AbortSignal.any can fail before fetch. |
 | #5192 | Memory | Long-lived SPAs can retain detached DOM nodes until page teardown. |
 
 ## CLI details that affect the gem
