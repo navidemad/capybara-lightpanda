@@ -262,6 +262,19 @@ Stream transitions (async callbacks interleave on the page's single JS thread):
 | Running / Awaiting settlement | `turbo:load` | Stale; reset counter and advance generation |
 | Stale | completion | Finished; no effect on current activity |
 
+Focus restoration is a second counter, `_pendingFocusRestorations`, read through `_lightpanda.turbo.restoringFocus()`. After a stream render, Turbo's `withPreservedFocus` waits one animation frame and refocuses the element that was active before. No sentinel is emitted and `wait_for_idle` ignores it: only typing waits for it (`node.rb#focus_for_typing`).
+
+| From | Event | To |
+|---|---|---|
+| Settled | `turbo:before-stream-render` (capture phase, canceled or not) | Restoring; increment |
+| Restoring | the next animation frame, then a 0 ms timer | decrement; Settled at zero |
+| Restoring | the document goes away | gone with it; a new document starts at zero |
+
+- The check and the focus share one JS call, so a restoration is either seen or starts after the target has focus, and then gives focus back to the target.
+- The driver waits at most `FOCUS_RESTORATION_WAIT` (0.5 s), then types anyway. A page that froze `requestAnimationFrame` pays that bound on each later `send_keys`.
+- Focus is not checked between keys. A page that moves it on purpose (one-digit code fields) looks the same as Turbo.
+- A target that already had focus keeps its caret across the wait. If the stream replaces it, a node call raises `ObsoleteNode` before any key is sent, and `Driver#send_keys` types into the replacement.
+
 ## 10. Modal pre-arm (`browser/modals.rb`)
 
 Two cooperating slots plus a queue:

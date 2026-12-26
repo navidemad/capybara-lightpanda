@@ -904,6 +904,55 @@ class TestApp
     HTML
   end
 
+  # Fields for typing while Turbo's withPreservedFocus is about to give focus
+  # back. renderStream(id) renders a stream with the page's animation frames
+  # held until just after `id` takes focus: the moment the restoration lands
+  # between the driver's focus call and its first key. If nothing focuses it,
+  # the frames run after 100 ms.
+  get "/lightpanda/probe/turbo_focus" do
+    <<~HTML
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Turbo Focus</title>
+          <script src="/lightpanda/probe/turbo_dist.js"></script>
+          <script>
+            function renderStream(id, target, html) {
+              var native = window.requestAnimationFrame;
+              var held = [];
+              var release = function() {
+                window.requestAnimationFrame = native;
+                held.splice(0).forEach(function(callback) { callback(performance.now()); });
+              };
+              window.requestAnimationFrame = function(callback) { return held.push(callback); };
+              document.getElementById(id).addEventListener("focus", function() { setTimeout(release, 0); }, { once: true });
+              setTimeout(release, 100);
+              Turbo.renderStreamMessage('<turbo-stream action="update" target="' + (target || "out") +
+                '"><template>' + (html || "rendered") + '</template></turbo-stream>');
+            }
+          </script>
+        </head>
+        <body>
+          <input id="a">
+          <input id="max" maxlength="50">
+          <input id="keys" value="draft">
+          <div id="editor" contenteditable="true"><p>draft</p></div>
+          <div id="swap"><input id="swapped"></div>
+          <div id="otp">
+            <input id="otp1" maxlength="1"><input id="otp2" maxlength="1"><input id="otp3" maxlength="1">
+          </div>
+          <p id="out"></p>
+          <script>
+            document.getElementById("otp").addEventListener("input", function(event) {
+              var next = event.target.nextElementSibling;
+              if (next) next.focus();
+            });
+          </script>
+        </body>
+      </html>
+    HTML
+  end
+
   get "/lightpanda/probe/slow_frame" do
     sleep 3
     '<turbo-frame id="slow-frame">late</turbo-frame>'

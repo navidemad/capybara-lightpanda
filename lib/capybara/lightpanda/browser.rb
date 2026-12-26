@@ -470,6 +470,22 @@ module Capybara
         raise unless e.message == "Timeout"
       end
 
+      # How long to wait for Turbo to give focus back after a stream render
+      # (javascripts/turbo.js). It takes one animation frame; a page that froze
+      # its frames never does it.
+      FOCUS_RESTORATION_WAIT = 0.5
+      FOCUS_RESTORATION_INTERVAL = 0.002
+      RESTORING_FOCUS_JS = "!!(window._lightpanda && _lightpanda.turbo.restoringFocus())"
+      private_constant :RESTORING_FOCUS_JS
+
+      def wait_for_focus_restoration
+        Utils::Wait.until(timeout: FOCUS_RESTORATION_WAIT, interval: FOCUS_RESTORATION_INTERVAL) do
+          !evaluate(RESTORING_FOCUS_JS)
+        end
+      rescue TimeoutError
+        nil
+      end
+
       # Wait for the page to settle after an action that may have kicked off
       # a Turbo fetch OR a full-page navigation. Used by Node#click and
       # Node#implicit_submit so callers can immediately read updated state
