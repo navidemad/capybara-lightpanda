@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The default download is now Lightpanda 1.0.11. WebSocket connections, such as Action Cable’s, stay open past 15 seconds, and a page can open more than six to the same host. `accessible_name` leaves out content hidden with `aria-hidden`.
+
 ## [0.25.0] - 2026-12-21
 
 ### Added
