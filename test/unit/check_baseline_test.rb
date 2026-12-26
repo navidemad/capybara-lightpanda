@@ -27,7 +27,7 @@ describe "real-apps check_baseline.rb" do
     { "summary" => { "example_count" => 25, "errors_outside_of_examples_count" => 0 }, "examples" => examples }
   end
 
-  diagnosed = report.call([[controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"]])
+  diagnosed = report.call([[controls, "expected: >= 38\n     got:    32"]])
   unrelated = report.call([[controls, "Capybara::ElementNotFound: Unable to find the range input"]])
 
   run = lambda do |payload, env = {}, target = "goodjob"|
@@ -40,27 +40,26 @@ describe "real-apps check_baseline.rb" do
     end
   end
 
-  it "accepts the known outline failure in strict mode and suggests Cuprite" do
+  it "accepts the known label height in strict mode and suggests Cuprite" do
     out, code = run.call(diagnosed, "STRICT_CAUSES" => "1")
 
     assert_equal 0, code, out
-    assert_match(/goodjob-focus-outline .* — Run focus outline/, out)
+    assert_match(/goodjob-label-height .* — Run control size/, out)
     refute_includes out, ".github/real-apps/pending/"
     refute_match(/undiagnosed/, out)
   end
 
-  # The weekly nightly run reaches this check, and the pinned release does not.
-  # Any other height means the layout moved again and needs a new diagnosis.
-  it "accepts the known label height in strict mode, and no other height" do
-    known = report.call([[controls, "expected: >= 38\n     got:    32"]])
+  # The same example can fail for another reason. A different height means the
+  # layout moved again, and a missing outline means the browser lost the fix
+  # that 1.0.11 brought. Both need a new diagnosis.
+  it "rejects another height or a lost focus outline in the same example" do
     shifted = report.call([[controls, "expected: >= 38\n     got:    20"]])
+    outline = report.call([[controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"]])
 
-    out, code = run.call(known, "STRICT_CAUSES" => "1")
-    assert_equal 0, code, out
-    assert_match(/goodjob-label-height .* — Run control size/, out)
-
-    out, code = run.call(shifted, "STRICT_CAUSES" => "1")
-    assert_equal 1, code, out
+    [shifted, outline].each do |payload|
+      out, code = run.call(payload, "STRICT_CAUSES" => "1")
+      assert_equal 1, code, out
+    end
   end
 
   it "flags a return of Advent’s reversed comment edit as a regression" do

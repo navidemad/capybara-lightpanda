@@ -84,8 +84,8 @@ RSpec.configure do |config|
       /#has_css\? :style option should support Hash/,
       # Node #obscured? sub-tests requiring viewport / frame-offset detection.
       # "should see overlapped elements as obscured" was dropped 2026-11-18:
-      # AUDIT_SKIPS found it passing on 1.0.4 and nightly 12226.
-      /node #obscured\? should see elements outside the viewport as obscured/,
+      # AUDIT_SKIPS found it passing on 1.0.4 and nightly 12226. "should see
+      # elements outside the viewport as obscured" passes from 1.0.11.
       /node #obscured\? should work in frames/,
       /node #obscured\? should work in nested iframes/,
       # One HTML5 drag example that outruns what Lightpanda can drive (11/13

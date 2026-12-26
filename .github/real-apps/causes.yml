@@ -37,22 +37,10 @@
 # entry matched any more. The 2026-11-29 refresh (run 46238180671) retired
 # goodjob-runtime-timezone and select2-v3-flow after all 11 examples passed.
 
-goodjob-focus-outline:
-  confidence: confirmed
-  summary: >-
-    The range input gets focus and its parent matches :focus-within.
-    Release 1.0.10 applies outline-style on its own but still ignores
-    outline shorthand. The shorthand fix landed in build 13422.
-  reference: "lightpanda-io/browser#5198"
-  driver_hint: Run focus outline assertions with Cuprite (Chrome).
-  patterns:
-    - '^\./spec/system/performance_spec\.rb # Performance Page presents standard-size range controls[^\n]*\n ?expected: "solid" got: "none" \(compared using ==\) ?$'
-
 goodjob-label-height:
   confidence: confirmed
   summary: >-
-    Builds from 13422 pass the outline check, then stop at the next one:
-    the range labels measure 32px and the spec wants at least 38px. Layout
+    The range labels measure 32px and the spec wants at least 38px. Layout
     counts neither the 24px line height nor the two 1px borders.
   reference: "lightpanda-io/browser#5290"
   driver_hint: Run control size assertions with Cuprite (Chrome).
