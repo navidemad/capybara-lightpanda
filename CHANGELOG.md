@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.25.2] - 2026-12-28
+
+### Changed
+
+- Large results come back faster from `evaluate_script`: about 30% less time for 5 MB in a local benchmark.
+
+### Fixed
+
+- On recent Lightpanda nightlies, `visit` returns at once when the server answers 204 No Content or 205 Reset Content. It used to wait for the whole timeout, 15 seconds by default. The browser stays on the current page, as Chrome does. Lightpanda 1.0.11, the default download, is not affected.
+
 ## [0.25.1] - 2026-12-26
 
 > **The gem now downloads Lightpanda 1.0.11** (was 1.0.10). The next run after `bundle update` fetches it. To stay on 1.0.10, set `LIGHTPANDA_VERSION=1.0.10`.
