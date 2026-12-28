@@ -16,7 +16,7 @@ group :test do
   gem "launchy", "~> 3.1"
   gem "logger"
   gem "minitest", "~> 6.1"
-  gem "mocha", "~> 3.1"
+  gem "mocha", "~> 4.0"
   gem "ostruct"
   gem "puma", "~> 8"
   gem "rspec", "~> 3.0"
