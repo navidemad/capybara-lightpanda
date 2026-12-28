@@ -4,7 +4,7 @@ paths: ["lib/capybara/lightpanda/**", "test/**", "spec/**", ".github/real-apps/c
 
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-26 at `b8f2a9adf` (13717). The published macOS arm64 nightly is `98e46fcbd` (13700). Release 1.0.11 is `6e6e18813` (13618), pinned by #440. Release 1.0.10 is `eced51f07` (13365).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-28 at `9853c7415` (13814). The published macOS arm64 nightly is `4ab8841f9` (13775). Release 1.0.11 is `6e6e18813` (13618), pinned by `Binary::DEFAULT_VERSION`.
 
 ## Version and transport constraints
 
@@ -16,7 +16,7 @@ Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2026-12-
 
 ## CDP commands used by the gem
 
-All **40 distinct literal commands** have dispatch paths from the floor through main 13717. The inventory includes `selenium_compat.rb`’s document-scoped cookie helpers. Runtime evaluate/callFunctionOn/getProperties/releaseObject pass through `sendInspector` → `Target.callInspector` → V8.
+All **40 distinct literal commands** have dispatch paths from the floor through main 13814. The inventory includes `selenium_compat.rb`’s document-scoped cookie helpers. Runtime evaluate/callFunctionOn/getProperties/releaseObject pass through `sendInspector` → `Target.callInspector` → V8.
 
 **Multi-target CDP.** Each Target has an inspector context group. The root frame id equals target_id, which navigation relies on. Context disposal closes all targets. Target.createTarget caps the count at 16 through 1.0.9 and 32 from #5151 (13263). The driver exposes one window. The gem leaves experimental sharedbrowser off.
 
@@ -107,7 +107,7 @@ Storage.clearDataForOrigin (#5385, 13705)
 
 ## Constraints the driver must preserve
 
-- **Navigation:** Keep the readyState fallback. Page.loadEventFired can be absent. Neither it nor Page.domContentEventFired identifies the frame, and both fire for iframes. Match the root frame on `frameStoppedLoading` or `lifecycleEvent`. From #5022 (13027, 1.0.8), fragment visits emit only `navigatedWithinDocument` with no loaderId in the reply. Match the requested URL too or the wait costs 2 s. Clicks need navigation start and document readiness even after Turbo idle. Deferred and module scripts can run after `interactive`, so require `complete` or proof of DOMContentLoaded in navigation timing. Refused, DNS, TLS and unsafe-port navigations commit an error page at the failed URL. Cancellation keeps the old document.
+- **Navigation:** Keep the readyState fallback. Page.loadEventFired can be absent. Neither it nor Page.domContentEventFired identifies the frame, and both fire for iframes. Match the root frame on `frameStoppedLoading` or `lifecycleEvent`. From #5022 (13027, 1.0.8), fragment visits emit only `navigatedWithinDocument` with no loaderId in the reply. Match the requested URL too or the wait costs 2 s. Clicks need navigation start and document readiness even after Turbo idle. Deferred and module scripts can run after `interactive`, so require `complete` or proof of DOMContentLoaded in navigation timing. Refused, DNS, TLS and unsafe-port navigations commit an error page at the failed URL. Cancellation keeps the old document. From #5455 (13773) a 204 or 205 reply to a top-level navigation keeps it too, as in Chrome: `Page.navigate` answers `net::ERR_ABORTED` and no `frameStoppedLoading` follows, so `visit` to such a URL waits out the whole timeout (seen on 13775). Clicks and form submissions return at once.
 - **History:** The floor supports same-document Page.navigateToHistoryEntry. Keep history.back/forward until a switch is validated. Before #5357 (13568) an iframe navigation joins the top page’s history, so going back can load the iframe’s URL in the top page. Read URLs from location because frame events can miss changes.
 - **Frames:** Same-origin finds use top-context handles. Use ownerDocument/defaultView for nodes and the frame’s eval for scripts. Cross-origin contentDocument is null. Browser#in_frame_scope retries on CROSS_ORIGIN_FRAME_MARKER or cross-world argument errors using the default context whose auxData.frameId matches DOM.describeNode(iframe).node.frameId. Focus unreachable frames from the parent before typing.
 - **Node handles:** old-document `this` can raise NoExecutionContextError; old nodes passed as arguments can raise a cross-world error mapped to NodeNotFoundError. Only actual nodes have subtype node; ordinary objects serialize by value and cyclic values can be refused.
@@ -159,7 +159,7 @@ Release 1.0.9 is build 13186.
 - With `--experimental-features computedstyle`, `getComputedStyle` resolves `font-size` and lengths (#5092/#5101, 13130/13144) and `background-image` (#5063, 13048). The cascade honors `@layer` (#5077, 13165) and innerText preserves `white-space: pre-line` newlines (#5096, 13174).
 - Page.getLayoutMetrics includes scroll offsets (#5120, 13169). Popups are separate pages (#5121, 13180) but do not yet announce their targets. The gem leaves experimental privatecache off.
 
-Release 1.0.10 is build 13365. In its [Linux stable matrix](https://github.com/navidemad/capybara-lightpanda/actions/runs/50354181538), only GoodJob’s focus outline failed (see #5198 below).
+Release 1.0.10 is build 13365.
 
 - From #5128 (13198), media queries match light and report no preference for reduced motion and contrast. Builds 12702–13197 honor link media but match neither color scheme, so Solidus loses both admin stylesheets. Emulation.setEmulatedMedia remains a no-op.
 - From #4977 (13240), showModal() focuses the dialog’s autofocus field, which the Advent gallery needs for arrow keys.
@@ -180,11 +180,15 @@ After 1.0.10, in 1.0.11:
 - Inline handlers see their element, form and document by name (#5336, 13560). Clicking a link with an empty href reloads the page (#5322, 13532).
 - Layout applies Chrome’s default margins (#5326, 13540), collapses margins (#5308, 13494), moves boxes by stylesheet transforms (#5276, 13492) and measures offsetTop/Left from the offsetParent (#5329, 13542). innerText keeps the spaces around inputs and inline blocks (#5321, 13530).
 
-After 1.0.11:
+After 1.0.11 (all 11 real apps passed on the 2026-12-28 nightly, with #5290 as the one accepted failure):
 
 - requestAnimationFrame slows from about 6 ms to 17 ms after 10 nested frames, and to 250 ms after 160 (#5347, 13654). See the motion entry in `ruby-cdp-peers.md`.
-- `getAnimations()` on the document and on elements lists running and paused `Element.animate` animations, but not CSS ones (#5295, 13678).
+- `getAnimations()` on the document and on elements lists running and paused `Element.animate` animations, but not CSS ones (#5295, 13678), so a wait built on it ends at once. Through 1.0.11 `document.getAnimations` is undefined and such a wait throws.
 - Scripts in a shadow tree run when its host is inserted, not only when the host was already connected (#5337, 13710).
+- Label and aria-labelledby names skip aria-hidden and CSS-hidden text (#5374, 13748): `accessible_name` returns “*Name” on 1.0.11 and “Name” on 13775.
+- `:focus-visible` matches after script or keyboard focus (#5430, 13762). The main `<summary>` of a `<details>` can take focus (#5451, 13771). Tab from a negative tabindex moves in document order (#5495, 13804).
+- `DOM.describeNode` defaults to depth 0 (#5438, 13778). The gem reads only `backendNodeId` and `frameId`, which it still returns.
+- `new Request(url).signal` is an AbortSignal (#5254, 13801). It is null from 1.0.9 through 13775, so passing it to AbortSignal.any can fail before fetch.
 - A drop-down select is one line tall and as wide as its widest option, so elements after it move up (#5402, 13717). `min()`, `max()` and `clamp()` lengths resolve (#5377, 13697), and `@supports` rejects unknown keywords (#5390, 13713).
 
 ## Upstream open issues that affect this gem
@@ -193,13 +197,11 @@ After 1.0.11:
 |---|---|---|
 | #4251 | Keyboard | Ctrl deletion/arrows do not perform word editing. |
 | #5171 | Isolation | Same-origin pages in one context share sessionStorage. Check before adding popup support. |
-| #5209 | Interception | The opener’s Fetch session can miss popup requests. Use browser-level interception from #5242. |
-| #5290 | Layout | A bordered inline-flex label measures 32px where Chrome gives 38px, still so on 1.0.11 and 13700. GoodJob’s range-control example fails on it. |
-| #5292 | Animation | `document.getAnimations` is undefined through 1.0.11, so waits built on it throw. On 13700 it exists but returned no CSS animation, so such a wait ends at once. |
+| #5290 | Layout | A bordered inline-flex label measures 32px where Chrome gives 38px, still so on the 2026-12-28 nightly. GoodJob’s range-control example fails on it. |
+| #5489 | Navigation | After a failed visit while a popup with an opener is open, the page has no execution context, so every call raises NoExecutionContextError until the next good visit or reset. Seen on 1.0.11 and 13775. `noopener` popups, including a plain `target=_blank`, are not affected. |
 | #5353 | Frames | An iframe keeps about:blank and a null origin after document.open(), which slows Stripe.js by 6 s per payment method. |
 | #5368 | Resources | With image loading on, 40 or more images delay DOMContentLoaded and fetch. |
 | #5372 | Requests | Requests queued behind six slow ones to the same host can fail with OperationTimedout. |
-| #5253 | Requests | `new Request(url).signal` is null from 1.0.9 through 1.0.11 and 13700. Passing it to AbortSignal.any can fail before fetch. |
 | #5192 | Memory | Long-lived SPAs can retain detached DOM nodes until page teardown. |
 
 ## CLI details that affect the gem
