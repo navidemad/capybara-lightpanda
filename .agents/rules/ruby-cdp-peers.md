@@ -46,7 +46,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 ### Transport constraints
 
 - Ferrum [#776](https://github.com/rubycdp/ferrum/issues/776) (open) ↔ `client/subscriber.rb`: a callback that waits for a reply while setting up a worker stalls every later event and leaves a stale context. We never auto-attach workers.
-- Ferrum [#777](https://github.com/rubycdp/ferrum/pull/777) (open) ↔ `client/web_socket.rb#connect`: String and IPv6 URLs already work here, because we parse the URL and connect to `uri.hostname`. Its larger reads are an outstanding candidate below.
+- Ferrum [#777](https://github.com/rubycdp/ferrum/pull/777) (open) ↔ `client/web_socket.rb#connect`: String and IPv6 URLs already work here, because we parse the URL and connect to `uri.hostname`. Same 64 KB reads as `READ_CHUNK_SIZE`: a 5 MB `evaluate` result went from about 9 ms to 6–7 ms on 1.0.11, with no clear change on small replies.
 - `browser.rb#subscribe_to_execution_context`: the newest default id replaces the old one per frame. A late destroy removes only the matching pair. Replaying create 1, create 2, isolated 3, destroy 1 retained 2.
 - `client.rb#next_command_id` locks ids; WebSocket text/close/parse share @driver_mutex. The handshake parse precedes the reader thread. This avoids the two races described by Ferrum #602.
 - JRuby audit (2026-10-26): script/audit_websocket.rb passed an idle reader plus 100 messages from four senders with pings on MRI 4.0.9/JRuby 10.1.2.0 + websocket-driver 0.8.1. Removing the reader-readiness guard hung past 15 s. Ferrum #680's merged writer queue is not a reason to remove that guard; this is a bounded probe, not universal JRuby safety.
@@ -55,7 +55,6 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ### Outstanding adoption candidates
 
-- **[tiny]** Ferrum #777 (open) `READ_CHUNK_SIZE` ↔ `client/web_socket.rb#start_reader_thread`: we read 4 KB at a time. On 1.0.11, 64 KB reads cut a 5 MB `evaluate` result from about 9 ms to 6–7 ms (macOS arm64, 2026-12-28). Small replies showed no clear change.
 - **[medium]** `ferrum/network.rb#offline=` ↔ `network.rb`. From Lightpanda #5105 (13205), Network.emulateNetworkConditions can switch offline. Gate at 13205 / 1.0.10. On 1.0.10 and 13427 duplicate offline commands fired one event, fetch failed offline and succeeded online, and reset restored connectivity. Both older supported releases rejected offline mode. Keep throttling unsupported.
 - **[medium]** Ferrum Frame lifecycle events ↔ Network idle/Turbo tracking: Lightpanda exposes lifecycle events and, from 11698, `LP.waitUntil` with a `settled` state, but adopt another signal only after a real-app failure demonstrates a gap.
 
