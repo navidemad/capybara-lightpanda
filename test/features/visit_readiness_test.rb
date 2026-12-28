@@ -61,6 +61,32 @@ describe "Browser#go_to readiness fallback" do
     assert session.current_url.end_with?("/lightpanda/visit_wait/fragment#section"), session.current_url
   end
 
+  # From Lightpanda #5455 (13773) a 204 keeps the current document, like
+  # Chrome: no main-frame load follows and the URL never changes, so the visit
+  # cost the whole timeout. Older browsers commit an empty page at the new URL.
+  it "returns promptly from a visit answered by 204 No Content" do
+    session.visit("/lightpanda/visit_wait/fragment")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    session.visit("/lightpanda/visit_wait/no_content")
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+    assert_operator elapsed, :<, 1, "the visit waited for a load that never comes (#{elapsed.round(2)} s)"
+
+    session.visit("/lightpanda/visit_wait/fragment")
+
+    assert_equal "Section", session.find(:css, "#section").text
+  end
+
+  # The replaced visit fails too, but the page that replaces it still has to
+  # load before the next action.
+  it "waits for the page that replaces the visited one" do
+    session.visit("/lightpanda/visit_wait/leaves_soon")
+    session.visit("/lightpanda/visit_wait/replaced")
+
+    assert session.evaluate_script("document.getElementById('replacement') !== null"),
+           "visit returned before the replacement page loaded"
+  end
+
   # Lightpanda reports an iframe's load as Page.loadEventFired, without a
   # frameId. Taking it for the page's own load let `visit` return while a
   # deferred script was still pending, and the next click hit a page whose

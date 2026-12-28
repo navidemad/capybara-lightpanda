@@ -209,6 +209,12 @@ module Capybara
         # page stays in the document and never stops loading, as in Chrome.
         # Only that URL counts, so a pushState the old page runs while a
         # cross-document visit is in flight can't end its wait early.
+        #
+        # A 204 or 205 reply keeps the current document from Lightpanda #5455
+        # (13773), as in Chrome. The frame never stops loading and the poll waits
+        # for a new URL, so only the aborted document request ends the wait. A
+        # navigation replaced by another one fails with a different error
+        # ("Shutdown"): the wait must go on until the replacement has loaded.
         def run_navigation(same_document_url: nil)
           starting_url = safe_current_url
           deadline = monotonic_time + @options.timeout
@@ -223,22 +229,37 @@ module Capybara
           deadline
         end
 
+        NAVIGATION_ABORTED = "net::ERR_ABORTED"
+        private_constant :NAVIGATION_ABORTED
+
         def with_main_frame_load(*additional_events, same_document_url: nil)
           loaded = Utils::Event.new
-          handler = proc { |params| loaded.set if params["frameId"] == @target_id }
-          same_document = proc do |params|
-            loaded.set if params["frameId"] == @target_id && params["url"] == same_document_url
+          handlers = load_end_checks(additional_events, same_document_url).map do |event, ended|
+            [event, proc { |params| loaded.set if ended.call(params) }]
           end
           client = @client
-          events = ["Page.frameStoppedLoading", *additional_events]
-          events.each { |event| client.on(event, &handler) }
-          client.on("Page.navigatedWithinDocument", &same_document) if same_document_url
+          handlers.each { |event, handler| client.on(event, &handler) }
           begin
             yield loaded
           ensure
-            events.each { |event| client.off(event, handler) }
-            client.off("Page.navigatedWithinDocument", same_document) if same_document_url
+            handlers.each { |event, handler| client.off(event, handler) }
           end
+        end
+
+        # The events that can end a main-frame load, each with the check its
+        # params must pass.
+        def load_end_checks(additional_events, same_document_url)
+          main_frame = ->(params) { params["frameId"] == @target_id }
+          checks = ["Page.frameStoppedLoading", *additional_events].map { |event| [event, main_frame] }
+          if same_document_url
+            checks << ["Page.navigatedWithinDocument",
+                       ->(params) { main_frame.call(params) && params["url"] == same_document_url },]
+          end
+          checks << ["Network.loadingFailed", method(:navigation_aborted?)]
+        end
+
+        def navigation_aborted?(params)
+          params["requestId"] == @navigation_request_id && params["errorText"] == NAVIGATION_ABORTED
         end
 
         # Poll document.readyState as a fallback when Page.loadEventFired

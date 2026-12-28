@@ -1731,6 +1731,26 @@ class TestApp
     HTML
   end
 
+  get "/lightpanda/visit_wait/no_content" do
+    status 204
+  end
+
+  # The page leaves for /replacement while the test's visit to /replaced is
+  # still waiting for its response.
+  get "/lightpanda/visit_wait/leaves_soon" do
+    "<script>setTimeout(() => { location.href = '/lightpanda/visit_wait/replacement' }, 200)</script>"
+  end
+
+  get "/lightpanda/visit_wait/replaced" do
+    sleep 1
+    "<p id='replaced'>Replaced</p>"
+  end
+
+  get "/lightpanda/visit_wait/replacement" do
+    sleep 0.5
+    "<p id='replacement'>Replacement</p>"
+  end
+
   get "/lightpanda/visit_wait/initial_fetch" do
     <<~HTML
       <button onclick="this.textContent = window.preloaded || 'duplicate preload'">Open</button>
