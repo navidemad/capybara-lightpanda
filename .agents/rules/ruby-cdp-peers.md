@@ -8,7 +8,7 @@ Current design comparisons maintained by sync-upstream. Paths on the gem side ar
 
 ## Ferrum
 
-https://github.com/rubycdp/ferrum — reviewed 2026-12-28. Release v1.0.0 (`53a8d7e25a`), main `87c767131a`. Neither unreleased fix applies here: #775 stops same-document navigations from resetting node ids, and our handles are objectId-only; #774 restores frames when attaching to a loaded popup, and we never attach to one. We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. Open PRs: motion sampling (#773), WebSocket URLs and read size (#777), and the screenshot clip on a scrolled page (#778), which doesn't apply because we send no default clip.
+https://github.com/rubycdp/ferrum — reviewed 2027-01-02. Release v1.0.0 (`53a8d7e25a`), main `87c767131a`. Neither unreleased fix applies here: #775 stops same-document navigations from resetting node ids, and our handles are objectId-only; #774 restores frames when attaching to a loaded popup, and we never attach to one. We retain the removed `extensions:`/add_extension, network.clear and browser.reset aliases for older suites. Open PRs: motion sampling (#773), WebSocket URLs and read size (#777), and the screenshot clip on a scrolled page (#778), which doesn't apply because we send no default clip.
 
 Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings after context reset (#753), `browser.rb#quit` tears down in `ensure` without `Browser.close` (#754), and default-context wait is bounded while frame calls fail immediately when the context is gone (#758). Handle release and stale-node mapping are covered below.
 
@@ -73,7 +73,7 @@ Ferrum 0.22 audit: `downloads.rb#allow_downloads` re-arms download settings afte
 
 ## Cuprite
 
-https://github.com/rubycdp/cuprite — reviewed 2026-12-28. Release v1.0 (`492f9864fe`), main `9e422a5ece` (documentation and docs CI only). No open PRs. Issue #409 (KeyError on a window kept across a reset) does not apply: we keep no window map. The Gemfile pins Cuprite 1.0 and the lockfile resolves Ferrum 1.0.0. Cuprite exposes a plain Ferrum browser and `driver.current_page`. URL lists and the unhandled-modal setter live on the driver (#406). Our driver accepts `raise_on_unhandled_modal:` at launch and lacks the URL lists and `current_page`.
+https://github.com/rubycdp/cuprite — reviewed 2027-01-02. Release v1.0 (`492f9864fe`), main `9e422a5ece` (documentation and docs CI only). No open PRs. Issue #409 (KeyError on a window kept across a reset) does not apply: we keep no window map. The Gemfile pins Cuprite 1.0 and the lockfile resolves Ferrum 1.0.0. Cuprite exposes a plain Ferrum browser and `driver.current_page`. URL lists and the unhandled-modal setter live on the driver (#406). Our driver accepts `raise_on_unhandled_modal:` at launch and lacks the URL lists and `current_page`.
 
 Cuprite 0.21 audit: `CLICK_JS` checks attachment in the same call and skips hit testing (#360), `node.rb#fill_text_input` avoids refocusing after Enter submits (#382), and select values read `selectedOptions` across optgroups (#387).
 
