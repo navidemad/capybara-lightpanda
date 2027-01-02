@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The default download is now Lightpanda 1.0.12. Clicking a button with `commandfor` opens its dialog or popover, which did nothing before.
+- `accessible_name` leaves out label text hidden with `aria-hidden` or CSS: a field labelled “*Name” with a hidden asterisk is now “Name”.
+- Sizes and positions read from the page change: borders count, form controls have Chrome’s default borders, and a modal dialog is centered in the viewport.
+- `visit` stays on the current page when the server answers 204 No Content or 205 Reset Content, as Chrome does.
+
 ## [0.25.2] - 2026-12-28
 
 ### Changed

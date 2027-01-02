@@ -4,7 +4,7 @@ paths: ["lib/capybara/lightpanda/**", "test/**", "spec/**", ".github/real-apps/c
 
 # Lightpanda Browser Reference
 
-Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2027-01-02 at `b6a521bb2` (14062). The published macOS arm64 nightly is `3b48494f5` (14051). The latest release is 1.0.12, `b816f7e4b` (13904). `Binary::DEFAULT_VERSION` still pins 1.0.11, `6e6e18813` (13618).
+Upstream: https://github.com/lightpanda-io/browser (AGPL-3.0). Reviewed 2027-01-02 at `b6a521bb2` (14062). The published macOS arm64 nightly is `3b48494f5` (14051). Release 1.0.12 is `b816f7e4b` (13904), pinned by `Binary::DEFAULT_VERSION`.
 
 ## Version and transport constraints
 
@@ -181,12 +181,14 @@ After 1.0.10, in 1.0.11:
 - Inline handlers see their element, form and document by name (#5336, 13560). Clicking a link with an empty href reloads the page (#5322, 13532).
 - Layout applies Chrome’s default margins (#5326, 13540), collapses margins (#5308, 13494), moves boxes by stylesheet transforms (#5276, 13492) and measures offsetTop/Left from the offsetParent (#5329, 13542). innerText keeps the spaces around inputs and inline blocks (#5321, 13530).
 
-Release 1.0.12 is build 13904. We haven’t run the suites on it yet. After 1.0.11, in 1.0.12:
+Release 1.0.12 is build 13904. It passed 959 Minitest runs and the shared specs on macOS arm64 (2027-01-02), and the skip audit found no obsolete skip (0 of 7 pass). In its [Linux real-apps run](https://github.com/navidemad/capybara-lightpanda/actions/runs/53289695781) all 11 apps passed, with GoodJob’s label height as the one accepted failure, now 34px (#5290).
+
+After 1.0.11, in 1.0.12:
 
 - requestAnimationFrame slows from about 6 ms to 17 ms after 10 nested frames, and to 250 ms after 160 (#5347, 13654). See the motion entry in `ruby-cdp-peers.md`.
 - `getAnimations()` on the document and on elements lists running and paused `Element.animate` animations, but not CSS ones (#5295, 13678), so a wait built on it ends at once. Through 1.0.11 `document.getAnimations` is undefined and such a wait throws.
 - Scripts in a shadow tree run when its host is inserted, not only when the host was already connected (#5337, 13710).
-- Label and aria-labelledby names skip aria-hidden and CSS-hidden text (#5374, 13748): `accessible_name` returns “*Name” on 1.0.11 and “Name” on 13775.
+- Label and aria-labelledby names skip aria-hidden and CSS-hidden text (#5374, 13748): `accessible_name` returns “*Name” on 1.0.11 and “Name” on 1.0.12.
 - `:focus-visible` matches after script or keyboard focus (#5430, 13762). The main `<summary>` of a `<details>` can take focus (#5451, 13771). Tab from a negative tabindex moves in document order (#5495, 13804).
 - `DOM.describeNode` defaults to depth 0 (#5438, 13778). The gem reads only `backendNodeId` and `frameId`, which it still returns.
 - `new Request(url).signal` is an AbortSignal (#5254, 13801). It is null from 1.0.9 through 13775, so passing it to AbortSignal.any can fail before fetch.
