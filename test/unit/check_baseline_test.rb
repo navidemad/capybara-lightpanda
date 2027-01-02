@@ -27,7 +27,8 @@ describe "real-apps check_baseline.rb" do
     { "summary" => { "example_count" => 25, "errors_outside_of_examples_count" => 0 }, "examples" => examples }
   end
 
-  diagnosed = report.call([[controls, "expected: >= 38\n     got:    32"]])
+  # 34 from Lightpanda 1.0.12, 32 on 1.0.11, where borders don't count.
+  diagnosed = [34, 32].map { |height| report.call([[controls, "expected: >= 38\n     got:    #{height}"]]) }
   unrelated = report.call([[controls, "Capybara::ElementNotFound: Unable to find the range input"]])
 
   run = lambda do |payload, env = {}, target = "goodjob"|
@@ -40,13 +41,15 @@ describe "real-apps check_baseline.rb" do
     end
   end
 
-  it "accepts the known label height in strict mode and suggests Cuprite" do
-    out, code = run.call(diagnosed, "STRICT_CAUSES" => "1")
+  it "accepts the known label heights in strict mode and suggests Cuprite" do
+    diagnosed.each do |payload|
+      out, code = run.call(payload, "STRICT_CAUSES" => "1")
 
-    assert_equal 0, code, out
-    assert_match(/goodjob-label-height .* — Run control size/, out)
-    refute_includes out, ".github/real-apps/pending/"
-    refute_match(/undiagnosed/, out)
+      assert_equal 0, code, out
+      assert_match(/goodjob-label-height .* — Run control size/, out)
+      refute_includes out, ".github/real-apps/pending/"
+      refute_match(/undiagnosed/, out)
+    end
   end
 
   # The same example can fail for another reason. A different height means the
@@ -233,7 +236,7 @@ describe "real-apps check_baseline.rb" do
   it "names the targets that produced no report in the roll-up" do
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "rspec-report-goodjob"))
-      File.write(File.join(dir, "rspec-report-goodjob", "rspec-report.json"), JSON.generate(diagnosed))
+      File.write(File.join(dir, "rspec-report-goodjob", "rspec-report.json"), JSON.generate(diagnosed.first))
       out, = Open3.capture2e({ "GITHUB_STEP_SUMMARY" => nil, "EXPECTED_TARGETS" => "forem,goodjob,campfire" },
                              RbConfig.ruby, aggregate, dir)
 
