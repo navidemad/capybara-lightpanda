@@ -206,6 +206,7 @@ class CupriteContractTest < Minitest::Test
       end
     end
     page = Capybara::Session.new(:better_cuprite, app)
+    open_page_before_the_time_limit(page.driver)
     page.visit("/")
     assert started.pop(timeout: 2), "the script must have reached the server"
     release << true
@@ -213,6 +214,17 @@ class CupriteContractTest < Minitest::Test
   ensure
     release&.push(true)
     page&.driver&.quit
+  end
+
+  # Both drivers also apply `timeout:` to the commands that start the browser
+  # and open its first page. A cold Chrome on a CI runner can need more than a
+  # second for those, so the registered limit applies only once the page is open.
+  def open_page_before_the_time_limit(driver)
+    limit = driver.options[:timeout]
+    driver.options[:timeout] = 30
+    browser = driver.browser
+    browser.page
+    browser.options.timeout = limit
   end
 
   def test_registration_rejects_custom_chrome_flags_and_required_pending_errors
