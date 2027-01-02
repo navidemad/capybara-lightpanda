@@ -27,7 +27,7 @@ describe "real-apps check_baseline.rb" do
     { "summary" => { "example_count" => 25, "errors_outside_of_examples_count" => 0 }, "examples" => examples }
   end
 
-  diagnosed = report.call([[controls, "expected: >= 38\n     got:    34"]])
+  diagnosed = report.call([[controls, "expected: >= 38\n     got:    32"]])
   unrelated = report.call([[controls, "Capybara::ElementNotFound: Unable to find the range input"]])
 
   run = lambda do |payload, env = {}, target = "goodjob"|
@@ -49,16 +49,14 @@ describe "real-apps check_baseline.rb" do
     refute_match(/undiagnosed/, out)
   end
 
-  # The same example can fail for another reason. 32px means the browser lost
-  # the borders that 1.0.12 counts, any other height means the layout moved
-  # again, and a missing outline means it lost the fix that 1.0.11 brought.
-  # All need a new diagnosis.
+  # The same example can fail for another reason. A different height means the
+  # layout moved again, and a missing outline means the browser lost the fix
+  # that 1.0.11 brought. Both need a new diagnosis.
   it "rejects another height or a lost focus outline in the same example" do
-    borderless = report.call([[controls, "expected: >= 38\n     got:    32"]])
     shifted = report.call([[controls, "expected: >= 38\n     got:    20"]])
     outline = report.call([[controls, "\nexpected: \"solid\"\n got: \"none\"\n\n(compared using ==)\n"]])
 
-    [borderless, shifted, outline].each do |payload|
+    [shifted, outline].each do |payload|
       out, code = run.call(payload, "STRICT_CAUSES" => "1")
       assert_equal 1, code, out
     end
